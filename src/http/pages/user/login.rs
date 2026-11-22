@@ -1,13 +1,19 @@
+use crate::http::AppState;
 use crate::http::auth::MIN_PASSWORD_LEN;
+use crate::http::login_limiter::client_ip;
 use crate::http::pages::AuthSession;
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::user::UserCredentials;
 use askama::Template;
 use axum::Form;
+use axum::extract::{ConnectInfo, State};
+use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use email_address::EmailAddress;
-use tracing::{debug, error};
+use std::net::SocketAddr;
+use std::time::Instant;
+use tracing::{debug, error, warn};
 
 pub async fn login_page(auth_session: AuthSession) -> impl IntoResponse {
     if auth_session.user().await.is_some() {
@@ -36,6 +42,9 @@ fn login_error(message: impl AsRef<str>) -> Response {
 
 pub async fn login(
     auth: AuthSession,
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Form(login_user): Form<UserCredentials>,
 ) -> impl IntoResponse {
     let generic_error_template = login_error(
@@ -50,15 +59,28 @@ pub async fn login(
         return login_error("Parola este prea scurtă");
     }
 
+    let limiter = &state.login_limiter;
+    let ip = client_ip(peer, &headers);
+    if let Err(remaining) = limiter.try_begin(ip, Instant::now()) {
+        warn!("Blocked login from {ip} for {}", login_user.email);
+        let minutes = remaining.as_secs().div_ceil(60);
+        return login_error(format!(
+            "Prea multe încercări eșuate, încearcă din nou peste {minutes} minute"
+        ));
+    }
+
     let user = match auth.authenticate(login_user.clone()).await {
         Ok(user) => {
             if let Some(user) = user {
+                limiter.release(ip);
                 user
             } else {
+                warn!("Failed login from {ip} for {}", login_user.email);
                 return login_error("Email sau parolă invalidă");
             }
         }
         Err(e) => {
+            limiter.release(ip);
             error!(
                 "Failed to authenticate user {} with error: {}",
                 login_user.email, e

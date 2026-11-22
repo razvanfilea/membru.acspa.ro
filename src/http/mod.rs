@@ -1,4 +1,5 @@
 use crate::http::auth::UserAuthenticator;
+use crate::http::login_limiter::LoginLimiter;
 use crate::http::pages::notification_template::error_bubble_response;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::location::Location;
@@ -30,6 +31,7 @@ use tracing::{Level, debug, error, info};
 
 mod auth;
 mod error;
+mod login_limiter;
 mod pages;
 mod response;
 mod template_into_response;
@@ -40,6 +42,7 @@ pub struct AppState {
     pub write_pool: SqlitePool,
     pub location: Arc<Location>,
     pub reservation_notifier: Arc<watch::Sender<()>>,
+    pub login_limiter: Arc<LoginLimiter>,
 }
 
 impl AppState {
@@ -55,22 +58,27 @@ impl AppState {
             read_pool,
             write_pool,
             reservation_notifier: Arc::new(tx),
+            login_limiter: Arc::new(LoginLimiter::default()),
         }
     }
 
     const CSS_VERSION: &str = env!("CSS_VERSION");
 }
 
-/// Deletes expired waiting-list reservations and reservation history past its retention
+/// Deletes expired waiting-list reservations, reservation history past its retention and old
+/// login attempts
 pub async fn periodic_cleanup(state: AppState) {
     const CLEANUP_INTERVAL: Duration = Duration::from_mins(30);
 
     let notifier = state.reservation_notifier;
+    let login_limiter = state.login_limiter;
     let pool = state.write_pool;
     let mut interval = interval(CLEANUP_INTERVAL);
 
     loop {
         interval.tick().await;
+
+        login_limiter.prune(Instant::now());
 
         let current_time = local_time();
         let current_date = current_time.date();
@@ -196,7 +204,7 @@ pub async fn http_server(app_state: AppState, session_store: SqliteStore) {
     let port: u16 = port_str.parse().expect("Invalid port");
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
-    let http_service = app.into_make_service();
+    let http_service = app.into_make_service_with_connect_info::<SocketAddr>();
 
     println!("Server started on port {port}");
 
