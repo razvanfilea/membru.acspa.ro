@@ -11,7 +11,7 @@
                    onclick="document.getElementById('confirmation').innerHTML = ''">
 
             <button class="btn btn-primary"
-                    hx-vals='{"hour": {{ start_hour }} }'
+                    hx-vals:append='{"hour": {{ start_hour }} }'
                     hx-target="#confirmation"
                     hx-swap="outerHTML"
                     hx-post="/reservation">Confirmă rezervarea

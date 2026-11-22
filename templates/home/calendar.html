@@ -21,7 +21,7 @@
             <button class="calendar-day"
                     hx-trigger="click"
                     hx-vals='{"selected_date": "{{ date.to_iso() }}"}'
-                    ws-send
+                    hx-ws:send
                     onclick="selectHomeDay(this)"
                     aria-pressed="{{ date == selected_date }}">
                 <span class="flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-1 w-full">

@@ -2,6 +2,7 @@
 {% macro form(id) %}
 <form class="flex flex-col gap-4"
       hx-put="/admin/guests"
+      hx-target="#errors-list"
       hx-swap="none"
       hx-on:guests-changed="resetGuestForm(this)">
     {{ caller() }}
@@ -12,10 +13,10 @@
             <input name="name" type="text" class="input w-full" required minlength="3"
                    placeholder="Nume invitat" autocomplete="off"
                    hx-get="/admin/members/search_names"
-                   hx-params="name"
                    hx-trigger="intersect, input changed delay:300ms, guest-form-reset"
                    hx-target="#{{ id }}_names"
-                   hx-swap="innerHTML"/>
+                   hx-swap="innerHTML"
+                   hx-sync="this:replace"/>
         </label>
         <div id="{{ id }}_names" class="search-results-container"></div>
     </div>

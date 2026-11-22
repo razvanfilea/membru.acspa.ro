@@ -11,8 +11,8 @@
         hx-target="#day_details_container"
         hx-indicator="#day_details_loading"
         hx-push-url="{{ date.calendar_url() }}"
-        hx-on::before-request="selectCalendarDay(this)"
-        hx-on::after-request="showDayPanel()"
+        hx-on::before:request="selectCalendarDay(this)"
+        hx-on::after:swap="showDayPanel()"
         {% if oob %}hx-swap-oob="outerHTML"{% endif %}
         aria-pressed="{{ is_selected }}"
         class="calendar-day">

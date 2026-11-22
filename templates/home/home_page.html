@@ -6,7 +6,7 @@
 
 {% block content %}
 <div class="flex flex-col" style="min-height: calc(100vh - 72px)">
-    <div class="page-shell max-w-7xl grow" {% if has_paid %} hx-ext="ws" ws-connect="/ws" {% endif %}>
+    <div class="page-shell max-w-7xl grow" {% if has_paid %} hx-ws:connect="/ws" {% endif %}>
         {% if !global_vars.homepage_message.is_empty() || user.is_active %}
         <div class="flex flex-wrap items-center gap-2 -mb-2 md:mb-0">
             {% if !global_vars.homepage_message.is_empty() %}
@@ -94,12 +94,17 @@
 
     // Changes sent while the socket was down are lost, so after every (re)connect tell the server
     // which day is shown and get the calendar and the hours again
-    document.body.addEventListener('htmx:wsOpen', (e) => {
+    document.body.addEventListener('htmx:ws:after:connection', (e) => {
         const selected = document.querySelector('#home_calendar .calendar-day[aria-pressed="true"]');
         if (!selected) return;
 
         const { selected_date } = JSON.parse(selected.getAttribute('hx-vals'));
-        e.detail.socketWrapper.send(JSON.stringify({ selected_date, resync: true, HEADERS: {} }), e.target);
+        e.detail.connection.socket.send(JSON.stringify({ selected_date, resync: true }));
+    });
+
+    // The socket is closed for good when the browser keeps the page for the Back button
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted) window.location.reload();
     });
 </script>
 {% endblock %}

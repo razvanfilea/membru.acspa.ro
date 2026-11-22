@@ -2,6 +2,7 @@
 /node_modules
 package-lock.json
 /assets/css/main.css
+/assets/js
 
 .idea
 .env

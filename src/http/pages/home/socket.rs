@@ -13,7 +13,6 @@ use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{State, WebSocketUpgrade};
 use itertools::Itertools;
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use sqlx::query;
 use time::Date;
 use tokio::select;
@@ -34,8 +33,6 @@ struct WsMessage {
     /// Sent by the browser after the socket (re)connects, to bring the page back in sync
     #[serde(default)]
     resync: bool,
-    #[serde(rename = "HEADERS")]
-    _headers: IgnoredAny,
 }
 
 impl WsMessage {
@@ -161,9 +158,13 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
                     continue;
                 };
                 let panel = if clamped != selected_date || can_reserve != showing_hours {
-                    DayPanelTemplate::render(&state, clamped, &user, has_paid).await
+                    DayPanelTemplate::render(&state, clamped, &user, has_paid)
+                        .await
+                        .map(|html| partial("day_panel", &html))
                 } else if can_reserve {
-                    HoursTemplate::create_response(&state, clamped, &user, true).await
+                    HoursTemplate::create_response(&state, clamped, &user, true)
+                        .await
+                        .map(|html| partial("hours", &html))
                 } else {
                     Some(String::new())
                 };
@@ -173,7 +174,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
 
                 selected_date = clamped;
                 showing_hours = can_reserve;
-                calendar + &panel
+                partial("home_calendar", &calendar) + &panel
             }
             message = recv_task => {
                 let Some(ws_message) = WsMessage::parse(message) else {
@@ -192,6 +193,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
                 let Some(panel) = DayPanelTemplate::render(&state, selected_date, &user, has_paid).await else {
                     continue;
                 };
+                let panel = partial("day_panel", &panel);
                 showing_hours = user.is_active && has_paid;
 
                 // The clicked day is highlighted by the browser, so the calendar is only needed to
@@ -200,7 +202,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
                     panel
                 } else {
                     match CalendarTemplate::render(&state, today, selected_date).await {
-                        Ok(calendar) => calendar + &panel,
+                        Ok(calendar) => partial("home_calendar", &calendar) + &panel,
                         Err(e) => {
                             error!("Database error fetching the calendar: {e}");
                             panel
@@ -214,6 +216,10 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
             return;
         }
     }
+}
+
+fn partial(id: &str, html: &str) -> String {
+    format!(r##"<hx-partial hx-target="#{id}" hx-swap="outerHTML">{html}</hx-partial>"##)
 }
 
 /// Reads the account again, so a deactivation or a missed payment applies without reconnecting

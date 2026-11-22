@@ -6,8 +6,9 @@
     <meta name="google" content="notranslate">
     <meta name="description" content="Rezervare pentru sălile ACS Perpetuum Activ">
 
-    <script src="https://unpkg.com/htmx.org@2.0.11/dist/htmx.min.js"></script>
-    <script src="https://unpkg.com/htmx-ext-ws@2.0.4/dist/ws.min.js" defer></script>
+    <meta name="htmx-config" content='{"noSwap": [204, 304, "4xx", "5xx"], "extensions": "ws", "ws": {"pauseOnBackground": false}}'>
+    <script src="/assets/js/htmx-4.0.2.min.js"></script>
+    <script src="/assets/js/hx-ws-4.0.2.min.js"></script>
 
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/fav/apple-touch-icon.png"/>
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/fav/favicon-32x32.png"/>
@@ -44,7 +45,7 @@
             </div>
         </header>
 
-        <div id="content">
+        <div id="content" hx-history-elt>
             {% block content %}<p>Placeholder content</p>{% endblock %}
         </div>
     </div>
@@ -100,20 +101,22 @@
     });
 
     document.addEventListener("htmx:confirm", function (e) {
-        // htmx:confirm fires for every request, only intercept the ones with hx-confirm
-        if (!e.detail.target.hasAttribute('hx-confirm') && !e.detail.elt.hasAttribute('hx-confirm')) return
-
         e.preventDefault()
 
         const dialog = document.getElementById('confirm_dialog');
         const prompt = document.getElementById('confirm_dialog_prompt');
         const accept_button = document.getElementById('confirm_dialog_accept');
 
-        prompt.textContent = e.detail.question;
+        let accepted = false;
+        prompt.textContent = e.detail.ctx.confirm;
         accept_button.onclick = () => {
-            e.detail.issueRequest(true); // true to skip the built-in window.confirm()
+            accepted = true;
+            e.detail.issueRequest();
             dialog.close();
         };
+        dialog.addEventListener('close', () => {
+            if (!accepted) e.detail.dropRequest();
+        }, { once: true });
         dialog.showModal();
     })
 </script>

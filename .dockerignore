@@ -1,6 +1,7 @@
 /target
 /node_modules
 /assets/css/main.css
+/assets/js
 
 .env
 *.db*

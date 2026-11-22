@@ -23,8 +23,7 @@
                 class="btn btn-soft btn-warning"
                 hx-target="closest .reservation-row"
                 hx-confirm="Sigur vrei să anulezi rezervarea?"
-                hx-vals='{"date": "{{ reservation.date.to_iso() }}", "hour": {{ reservation.hour }} }'
-                hx-delete="/reservation">Anulează
+                hx-delete="/reservation?date={{ reservation.date.to_iso() }}&hour={{ reservation.hour }}">Anulează
         </button>
         {% endif %}
     </div>

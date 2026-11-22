@@ -25,7 +25,6 @@
         <p>Rezervarea de la ora <b>{{ slot.start_hour }}</b> pe numele <b>{{ res.name }}</b></p>
 
         <button class="btn btn-error"
-                hx-vals="unset"
                 hx-delete='/reservation?date={{ selected_date }}&hour={{ slot.start_hour }}&user_id={{ res.user_id }}
 {%- if let Some(created_for) = res.created_for %}&created_for={{ created_for|urlencode }}{% endif %}'>
             Anulează
@@ -48,7 +47,7 @@
     </h4>
     {% endif %}
     {% for slot in reservation_hours.hours %}
-    <div hx-vals='{"hour": {{ slot.start_hour }} }' class="bg-base-100 rounded-xl p-3 sm:p-4 flex flex-col gap-2 sm:gap-3">
+    <div hx-vals:inherited:append='{"hour": {{ slot.start_hour }} }' class="bg-base-100 rounded-xl p-3 sm:p-4 flex flex-col gap-2 sm:gap-3">
         {% let minute = format!(":{:02}", slot.minute.unwrap_or_default()) %}
         <h5 class="font-medium">Ora {{ slot.start_hour }}{{ minute }} - {{ slot.end_hour }}{{ minute }}</h5>
 

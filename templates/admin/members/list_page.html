@@ -9,7 +9,8 @@
     <form class="toolbar flex flex-row items-center gap-2 md:gap-4"
           hx-target="#members_list"
           hx-post="/admin/members/search"
-          hx-trigger="input changed delay:500ms, search">
+          hx-trigger="input changed delay:500ms, search"
+          hx-sync="this:replace">
 
         <label class="input flex items-center gap-2 w-full">
             <span class="material-symbols-outlined text-base-content/60">search</span>
