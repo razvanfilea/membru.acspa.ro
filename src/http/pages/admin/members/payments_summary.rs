@@ -1,5 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::HttpResult;
+use crate::http::error::{HttpResult, bail};
 use crate::http::response::hx_notify_oob;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::payment::{PaymentBreak, PaymentWithAllocations, format_amount};
@@ -9,6 +9,7 @@ use crate::utils::dates::{YearMonth, YearMonthIter};
 use crate::utils::{date_formats, local_date};
 use askama::Template;
 use axum::extract::{Path, State};
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
 use axum::response::IntoResponse;
 use serde::Deserialize;
 use sqlx::SqlitePool;
@@ -274,6 +275,121 @@ pub(super) async fn payments_status_partial(
     build_status_grid_response(&state.read_pool, member, year, true).await
 }
 
+pub(super) async fn payments_csv_export(
+    State(state): State<AppState>,
+    Path(year): Path<i32>,
+) -> HttpResult {
+    if !(1900..=9999).contains(&year) {
+        return Err(bail(format!("Anul {year} nu este valid")));
+    }
+
+    let members = UserDetails::fetch_all(&state.read_pool).await?;
+
+    let mut header = vec![
+        "Nume".to_string(),
+        "Porecla".to_string(),
+        "Rol".to_string(),
+        "Activ".to_string(),
+        "Membru din".to_string(),
+        "Cotizatie lunara".to_string(),
+    ];
+    header.extend(
+        YearMonthIter::for_year(year).map(|ym| date_formats::month_as_str(&ym.month).to_string()),
+    );
+    header.push(format!("Total platit {year}"));
+    header.push("Luni neplatite".to_string());
+
+    let mut rows = vec![header];
+    let mut inactive_rows = Vec::new();
+
+    for member in members.into_iter().filter(UserDetails::pays_monthly_fee) {
+        let payments = PaymentWithAllocations::fetch_for_user(&state.read_pool, member.id).await?;
+        let breaks = PaymentBreak::fetch_for_user(&state.read_pool, member.id).await?;
+        let statuses = calculate_year_status(year, &member, &payments, &breaks);
+
+        let mut row = vec![
+            defuse_formula(&member.name),
+            defuse_formula(member.nickname.as_deref().unwrap_or_default()),
+            defuse_formula(&member.role),
+            if member.is_active { "da" } else { "nu" }.to_string(),
+            member.member_since.to_iso(),
+            member.monthly_fee_amount().unwrap_or_default(),
+        ];
+        row.extend(statuses.iter().map(|view| {
+            match view.status {
+                MonthStatus::Paid(_) => month_paid_amount(&payments, year, view.month)
+                    .map(format_amount)
+                    .unwrap_or_default(),
+                MonthStatus::Break(_) => "pauza".to_string(),
+                MonthStatus::Unpaid => "neplatit".to_string(),
+                MonthStatus::NotJoined => "-".to_string(),
+                MonthStatus::Future => String::new(),
+            }
+        }));
+        row.push(format_amount(calculate_total_paid_for_year(
+            &payments, year,
+        )));
+        let unpaid = statuses
+            .iter()
+            .filter(|v| v.status == MonthStatus::Unpaid)
+            .count();
+        row.push(unpaid.to_string());
+
+        if member.is_active {
+            rows.push(row);
+        } else {
+            inactive_rows.push(row);
+        }
+    }
+    rows.extend(inactive_rows);
+
+    let mut body = String::from('\u{FEFF}');
+    for row in rows {
+        let line: Vec<_> = row.iter().map(|field| csv_field(field)).collect();
+        body.push_str(&line.join(","));
+        body.push_str("\r\n");
+    }
+
+    Ok((
+        [
+            (CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
+            (
+                CONTENT_DISPOSITION,
+                format!("attachment; filename=\"cotizatii_{year}.csv\""),
+            ),
+        ],
+        body,
+    )
+        .into_response())
+}
+
+fn month_paid_amount(payments: &[PaymentWithAllocations], year: i32, month: Month) -> Option<i64> {
+    payments
+        .iter()
+        .find(|p| {
+            p.allocations
+                .iter()
+                .any(|a| a.year == year && a.month == month)
+        })
+        .map(|p| p.amount / p.allocations.len() as i64)
+}
+
+fn defuse_formula(field: &str) -> String {
+    if field.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{field}")
+    } else {
+        field.to_string()
+    }
+}
+
+fn csv_field(field: &str) -> String {
+    if field.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", field.replace('"', "\"\""))
+    } else {
+        field.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,5 +539,24 @@ mod tests {
         assert_eq!(result[0].status, MonthStatus::Paid(String::new()));
         assert_eq!(result[11].status, MonthStatus::Paid(String::new()));
         assert_eq!(result[6].status, MonthStatus::Unpaid);
+    }
+}
+
+#[cfg(test)]
+mod csv_tests {
+    use super::*;
+
+    #[test]
+    fn csv_field_quotes_special_characters() {
+        assert_eq!(csv_field("Ion"), "Ion");
+        assert_eq!(csv_field("a,b"), "\"a,b\"");
+        assert_eq!(csv_field("say \"hi\""), "\"say \"\"hi\"\"\"");
+    }
+
+    #[test]
+    fn defuse_formula_prefixes_formula_starts() {
+        assert_eq!(defuse_formula("=HYPERLINK(\"x\")"), "'=HYPERLINK(\"x\")");
+        assert_eq!(defuse_formula("@cmd"), "'@cmd");
+        assert_eq!(defuse_formula("Ana-Maria"), "Ana-Maria");
     }
 }

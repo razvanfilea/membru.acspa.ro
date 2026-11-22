@@ -10,7 +10,7 @@ use crate::http::pages::AuthSession;
 use crate::http::pages::admin::members::breaks::{add_break, delete_break};
 use crate::http::pages::admin::members::payments::{add_payment, delete_payment};
 use crate::http::pages::admin::members::payments_summary::{
-    StatusGridTemplate, payments_status_partial,
+    StatusGridTemplate, payments_csv_export, payments_status_partial,
 };
 use crate::http::response::{hx_notify_with, hx_redirect, hx_refresh};
 use crate::http::template_into_response::TemplateIntoResponse;
@@ -49,6 +49,7 @@ pub fn router() -> Router<AppState> {
         .route("/breaks/{id}", post(add_break))
         .route("/breaks/{id}", delete(delete_break))
         .route("/payment_status/{id}/{year}", get(payments_status_partial))
+        .route("/payments_export/{year}", get(payments_csv_export))
         .route("/{id}/reservations/{year}", get(member_reservations_year))
         .route("/gifts", delete(clear_gift_dates))
 }

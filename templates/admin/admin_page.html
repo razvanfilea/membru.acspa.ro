@@ -57,6 +57,11 @@
 
     <section class="surface-card">
         {% call section_header::header("money_off", "error", "Restanțieri", format!("Membri cu plăți lipsă în {}", year)) %}
+        <a href="/admin/members/payments_export/{{ year }}" download class="btn btn-sm btn-outline"
+           title="Descarcă cotizațiile pe {{ year }} (CSV)">
+            <span class="material-symbols-outlined text-lg">download</span>
+            <span class="hidden sm:inline">Cotizați CSV</span>
+        </a>
         <div class="step-pager">
             <a href="?year={{ year - 1 }}" class="join-item btn btn-sm btn-ghost" title="Anul anterior">
                 <span class="material-symbols-outlined text-lg">chevron_left</span>
