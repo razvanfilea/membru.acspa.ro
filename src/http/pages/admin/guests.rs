@@ -38,7 +38,6 @@ pub(super) struct GuestDto {
     pub(super) name: String,
     pub(super) date: Date,
     pub(super) hour: i64,
-    pub(super) start_minute: Option<i64>,
     pub(super) as_guest: bool,
     pub(super) in_waiting: bool,
     pub(super) created_by: String,
@@ -47,16 +46,15 @@ pub(super) struct GuestDto {
 
 impl GuestDto {
     pub(super) fn is_cancellable(&self) -> bool {
-        reservation::is_cancellable_at(self.date, self.hour as u8, self.start_minute, local_time())
+        is_guest_editable_at(self.date, local_time())
     }
 
     pub(super) async fn fetch(pool: &SqlitePool, date: Option<Date>) -> sqlx::Result<Vec<Self>> {
         query_as!(
             GuestDto,
-            r#"select r._rowid_ as 'rowid!', r.created_for 'name!', r.date, r.hour, a.slots_start_minute as 'start_minute?', r.as_guest, r.in_waiting, r.created_at, u.name as created_by
+            r#"select r._rowid_ as 'rowid!', r.created_for 'name!', r.date, r.hour, r.as_guest, r.in_waiting, r.created_at, u.name as created_by
             from reservations r
             inner join users u on r.user_id = u.id
-            left join alternative_days a on a.date = r.date
             where r.created_for is not null and ($1 is null or r.date = $1)
             order by r.date desc, r.hour, r.created_at desc"#,
             date
@@ -117,16 +115,16 @@ async fn select_hour(
     .try_into_response()
 }
 
-/// Hours of `date` that haven't started yet, guests can only be added to (and removed from) those
+fn is_guest_editable_at(date: Date, now: OffsetDateTime) -> bool {
+    date >= now.date()
+}
+
 pub(super) async fn guest_hours(state: &AppState, date: Date) -> sqlx::Result<Vec<u8>> {
-    let now = local_time();
+    if !is_guest_editable_at(date, local_time()) {
+        return Ok(Vec::new());
+    }
     let structure = DayStructure::fetch_or_default(&state.read_pool, date, &state.location).await?;
-    Ok(structure
-        .iter()
-        .filter(|hour| {
-            reservation::is_cancellable_at(date, *hour, structure.slots_start_minute, now)
-        })
-        .collect())
+    Ok(structure.iter().collect())
 }
 
 fn guests_changed(message: &str) -> HttpResult {
@@ -158,11 +156,8 @@ async fn create_guest(
         )));
     }
 
-    let structure = DayStructure::fetch_or_default(&state.read_pool, date, &state.location).await?;
-    if !reservation::is_cancellable_at(date, hour, structure.slots_start_minute, local_time()) {
-        return Err(bail(
-            "Nu se pot adăuga invitați în orele începute sau trecute",
-        ));
+    if !is_guest_editable_at(date, local_time()) {
+        return Err(bail("Nu se pot adăuga invitați în zilele trecute"));
     }
 
     let referral = reservation::Referral {
@@ -218,17 +213,8 @@ async fn delete_guest(
     .await?
     .or_bail("Invitatul nu există")?;
 
-    let structure =
-        DayStructure::fetch_or_default(tx.as_mut(), guest.date, &state.location).await?;
-    if !reservation::is_cancellable_at(
-        guest.date,
-        guest.hour,
-        structure.slots_start_minute,
-        local_time(),
-    ) {
-        return Err(bail(
-            "Invitații din orele începute sau trecute nu mai pot fi șterși",
-        ));
+    if !is_guest_editable_at(guest.date, local_time()) {
+        return Err(bail("Invitații din zilele trecute nu mai pot fi șterși"));
     }
 
     let cancelled = reservation::cancel_reservation(
@@ -252,4 +238,21 @@ async fn delete_guest(
     let _ = state.reservation_notifier.send(());
 
     guests_changed("Invitatul a fost șters")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_guest_editable_at;
+    use time::macros::{date, datetime};
+
+    #[test]
+    fn guests_editable_today_and_later_only() {
+        let now = datetime!(2026-11-21 19:30 +2);
+        assert!(is_guest_editable_at(date!(2026 - 11 - 21), now));
+        assert!(is_guest_editable_at(date!(2026 - 11 - 22), now));
+        assert!(!is_guest_editable_at(date!(2026 - 11 - 20), now));
+
+        let next_morning = datetime!(2026-11-22 00:00 +2);
+        assert!(!is_guest_editable_at(date!(2026 - 11 - 21), next_morning));
+    }
 }

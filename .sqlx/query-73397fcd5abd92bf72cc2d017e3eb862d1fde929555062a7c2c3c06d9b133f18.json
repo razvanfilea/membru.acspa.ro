@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select r._rowid_ as 'rowid!', r.created_for 'name!', r.date, r.hour, a.slots_start_minute as 'start_minute?', r.as_guest, r.in_waiting, r.created_at, u.name as created_by\n            from reservations r\n            inner join users u on r.user_id = u.id\n            left join alternative_days a on a.date = r.date\n            where r.created_for is not null and ($1 is null or r.date = $1)\n            order by r.date desc, r.hour, r.created_at desc",
+  "query": "select r._rowid_ as 'rowid!', r.created_for 'name!', r.date, r.hour, r.as_guest, r.in_waiting, r.created_at, u.name as created_by\n            from reservations r\n            inner join users u on r.user_id = u.id\n            where r.created_for is not null and ($1 is null or r.date = $1)\n            order by r.date desc, r.hour, r.created_at desc",
   "describe": {
     "columns": [
       {
@@ -48,19 +48,8 @@
         }
       },
       {
-        "name": "start_minute?",
-        "ordinal": 4,
-        "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "alternative_days",
-            "name": "slots_start_minute"
-          }
-        }
-      },
-      {
         "name": "as_guest",
-        "ordinal": 5,
+        "ordinal": 4,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -71,7 +60,7 @@
       },
       {
         "name": "in_waiting",
-        "ordinal": 6,
+        "ordinal": 5,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -82,7 +71,7 @@
       },
       {
         "name": "created_at",
-        "ordinal": 7,
+        "ordinal": 6,
         "type_info": "Datetime",
         "origin": {
           "Table": {
@@ -93,7 +82,7 @@
       },
       {
         "name": "created_by",
-        "ordinal": 8,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -111,12 +100,11 @@
       true,
       false,
       false,
-      true,
       false,
       false,
       false,
       false
     ]
   },
-  "hash": "97f2ca83eb3988e9bcf8c789c03a085a7117c8996ec17ba33e9f6d2aba9cd952"
+  "hash": "73397fcd5abd92bf72cc2d017e3eb862d1fde929555062a7c2c3c06d9b133f18"
 }
