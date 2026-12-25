@@ -21,6 +21,7 @@ pub mod members;
 mod reservation_history;
 mod roles;
 pub(crate) mod schedule_overrides;
+mod table_tennis;
 
 trait CalendarUrl {
     fn calendar_url(&self) -> String;
@@ -41,6 +42,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(admin_page))
         .route("/apply_settings", post(apply_settings))
+        .route("/tt", get(table_tennis::open_table_tennis))
         .nest("/members", members::router())
         .nest("/roles", roles::router())
         .nest("/guests", guests::router())

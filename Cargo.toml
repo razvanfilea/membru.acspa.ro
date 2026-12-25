@@ -34,6 +34,7 @@ strum = { version = "0.28", features = ["derive"] }
 thiserror = "2.0"
 itertools = "0.15"
 argon2 = { version = "0.6.0" }
+ureq = { version = "3", features = ["json"] }
 
 [profile.dev.package.askama_derive]
 opt-level = 3
