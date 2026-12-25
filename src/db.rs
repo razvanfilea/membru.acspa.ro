@@ -15,19 +15,19 @@ pub async fn init_pools(database_url: &str) -> (SqlitePool, SqlitePool) {
         .pragma("temp_store", "memory")
         .pragma("cache_size", "-20000");
 
-    let read_pool = SqlitePoolOptions::new()
-        .min_connections(1)
-        .max_connections(4)
-        .connect_with(connection_options.clone().read_only(true))
-        .await
-        .expect("Failed to create Read-Only DB Pool");
-
     let write_pool = SqlitePoolOptions::new()
         .min_connections(0)
         .max_connections(1)
-        .connect_with(connection_options.optimize_on_close(true, None))
+        .connect_with(connection_options.clone().optimize_on_close(true, None))
         .await
         .expect("Failed to create Write DB Pool");
+
+    let read_pool = SqlitePoolOptions::new()
+        .min_connections(1)
+        .max_connections(4)
+        .connect_with(connection_options.read_only(true))
+        .await
+        .expect("Failed to create Read-Only DB Pool");
 
     (read_pool, write_pool)
 }
