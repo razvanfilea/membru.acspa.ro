@@ -41,12 +41,15 @@
     {% endif %}
     <div class="divided-grid">
     {% for slot in reservation_hours.hours %}
-    <div hx-vals:inherited:append='{"hour": {{ slot.slot.hour() }} }' class="flex flex-col gap-2 sm:gap-3">
+    <div hx-vals:inherited:append='{"hour": {{ slot.slot.hour() }} }' class="flex flex-col gap-2 sm:gap-3
+        {% if slot.slot.is_tournament %}border-l-6 border-l-warning pl-3 sm:pl-4{% endif %}">
         {% if slot.slot.is_tournament %}
-        <h4 class="flex items-center gap-2 text-lg font-medium">
-            <span class="material-symbols-outlined text-warning">trophy</span>
-            <span>{{ reservation_hours.description.as_deref().unwrap_or("Turneu") }}
-                {%- if let Some(capacity) = slot.slot.capacity %} - Maxim {{ capacity }}{% endif %}</span>
+        <h4 class="flex items-center gap-2 text-lg font-bold text-warning">
+            <span class="material-symbols-outlined">trophy</span>
+            <span class="grow min-w-0 wrap-break-word">{{ reservation_hours.description.as_deref().unwrap_or("Turneu") }}</span>
+            {% if let Some(capacity) = slot.slot.capacity && let Ok(reservations) = slot.reservations %}
+            <span class="text-sm font-normal text-base-content/80 text-nowrap">{{ reservations.active.len() }} / {{ capacity }} locuri</span>
+            {% endif %}
         </h4>
         {% endif %}
         <h5 class="font-semibold">Ora {{ slot.slot.start_time() }} - {{ slot.slot.end_time() }}</h5>
@@ -92,9 +95,10 @@
 
         {% if enable_editing && slot.reservations.is_ok() %}
         <div class="flex flex-row flex-wrap gap-2">
-            <input name="reservation" type="radio" aria-label="Rezervare" autocomplete="off"
+            <input name="reservation" type="radio" autocomplete="off"
+                   aria-label="{% if slot.slot.is_tournament %}Înscrie-te la turneu{% else %}Rezervare{% endif %}"
                    hx-post="/choose_hour" hx-target="#confirmation" hx-swap="outerHTML show:bottom"
-                   class="btn btn-md btn-outline btn-accent w-min"/>
+                   class="btn btn-md btn-outline w-fit {% if slot.slot.is_tournament %}btn-warning{% else %}btn-accent{% endif %}"/>
 
             {% if user.admin_panel_access %}
             <button class="btn btn-md btn-outline btn-info" popovertarget="popover_create_guest_{{ slot.slot.hour() }}">
