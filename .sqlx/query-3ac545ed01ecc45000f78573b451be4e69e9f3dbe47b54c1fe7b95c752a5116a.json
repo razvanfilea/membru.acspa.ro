@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "update reservations set in_waiting = false where rowid =\n                (select rowid from reservations where\n                    date = $1 and hour = $2 and location = $3 and cancelled = false and in_waiting = true\n                    order by as_guest, created_at limit 1)\n            returning user_id, created_for",
+  "query": "update reservations set in_waiting = false where rowid in\n            (select rowid from reservations where\n                date = $1 and hour = $2 and location = $3 and cancelled = false and in_waiting = true\n                order by as_guest, created_at limit $4)\n        returning user_id, created_for",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,12 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 4
     },
     "nullable": [
       false,
       true
     ]
   },
-  "hash": "6beb3f3d623528776c56181b3aa8e673208c36ac26f4a4e7698bbb565250f52c"
+  "hash": "3ac545ed01ecc45000f78573b451be4e69e9f3dbe47b54c1fe7b95c752a5116a"
 }

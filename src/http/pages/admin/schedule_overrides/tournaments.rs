@@ -9,7 +9,7 @@ use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::DayStructure;
 use crate::model::user::User;
-use crate::reservation::{count_deleted_reservations, reschedule_day};
+use crate::reservation::{count_deleted_reservations, promote_waiting, reschedule_day};
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
@@ -290,6 +290,16 @@ async fn update_tournament(
     {
         return Ok(confirmation);
     }
+
+    // The capacity may have been raised
+    promote_waiting(
+        &mut tx,
+        &state.location,
+        date,
+        updated.start_hour as u8,
+        capacity.map_or(state.location.slot_capacity, i64::from),
+    )
+    .await?;
 
     tx.commit().await?;
 

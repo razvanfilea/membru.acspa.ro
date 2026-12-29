@@ -1377,6 +1377,33 @@ mod tournament_day {
     }
 
     #[sqlx::test]
+    async fn free_places_are_filled_from_the_waiting_list(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user_1, user_2, user_3) = setup(&pool, 3, 0).await?;
+        set_tournament(&pool, &location, Some((18, None, 2))).await?;
+        for user in [&user_1, &user_2, &user_3] {
+            book(&pool, &location, user, 18).await.unwrap();
+        }
+        query!("update reservations set in_waiting = true, as_guest = (user_id = 2000) where user_id != 1000")
+            .execute(&pool)
+            .await?;
+
+        let mut conn = pool.acquire().await?;
+        // Nobody is moved while the slot is full, or over capacity after it was lowered.
+        // Then members go before guests, and all the free places are filled
+        for (capacity, waiting) in [
+            (0, [false, true, true]),
+            (1, [false, true, true]),
+            (2, [false, true, false]),
+            (5, [false, false, false]),
+        ] {
+            promote_waiting(&mut conn, &location, DATE, 18, capacity).await?;
+            let in_waiting: Vec<_> = reservations(&pool).await?.iter().map(|r| r.2).collect();
+            assert_eq!(in_waiting, waiting, "capacity {capacity}");
+        }
+        Ok(())
+    }
+
+    #[sqlx::test]
     async fn only_the_tournament_uses_the_start_minute(pool: SqlitePool) -> sqlx::Result<()> {
         let (location, user, _, admin) = setup(&pool, 3, 0).await?;
         set_tournament(&pool, &location, Some((17, Some(30), 2))).await?;

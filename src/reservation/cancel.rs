@@ -78,6 +78,26 @@ async fn cancel_reservation_in(
         return Ok(false);
     }
 
+    let day_structure = DayStructure::fetch_or_default(&mut *tx, date, location).await?;
+
+    let effective_capacity = day_structure
+        .slot_at(hour)
+        .and_then(|slot| slot.capacity)
+        .unwrap_or(location.slot_capacity);
+
+    promote_waiting(tx, location, date, hour, effective_capacity).await?;
+
+    Ok(true)
+}
+
+/// Fills the free places of a slot from its waiting list
+pub async fn promote_waiting(
+    tx: &mut SqliteConnection,
+    location: &Location,
+    date: Date,
+    hour: u8,
+    capacity: i64,
+) -> sqlx::Result<()> {
     let count = query_scalar!(
         "select count(*) from reservations where
             date = $1 and hour = $2 and location = $3 and cancelled = false and in_waiting = false",
@@ -87,34 +107,30 @@ async fn cancel_reservation_in(
     )
     .fetch_one(&mut *tx)
     .await?;
+    let free = (capacity - count).max(0);
 
-    let day_structure = DayStructure::fetch_or_default(&mut *tx, date, location).await?;
+    let promoted = query!(
+        "update reservations set in_waiting = false where rowid in
+            (select rowid from reservations where
+                date = $1 and hour = $2 and location = $3 and cancelled = false and in_waiting = true
+                order by as_guest, created_at limit $4)
+        returning user_id, created_for",
+        date,
+        hour,
+        location.id,
+        free
+    )
+    .fetch_all(tx)
+    .await?;
 
-    let effective_capacity = day_structure
-        .slot_at(hour)
-        .and_then(|slot| slot.capacity)
-        .unwrap_or(location.slot_capacity);
-
-    if count < effective_capacity {
-        let promoted = query!(
-            "update reservations set in_waiting = false where rowid =
-                (select rowid from reservations where
-                    date = $1 and hour = $2 and location = $3 and cancelled = false and in_waiting = true
-                    order by as_guest, created_at limit 1)
-            returning user_id, created_for",
-            date, hour, location.id)
-            .fetch_optional(&mut *tx)
-            .await?;
-
-        if let Some(promoted) = promoted {
-            info!(
-                "Reservation of user {} (created_for: {:?}) on {date} hour {hour} promoted from waiting list",
-                promoted.user_id, promoted.created_for
-            );
-        }
+    for reservation in promoted {
+        info!(
+            "Reservation of user {} (created_for: {:?}) on {date} hour {hour} promoted from waiting list",
+            reservation.user_id, reservation.created_for
+        );
     }
 
-    Ok(true)
+    Ok(())
 }
 
 /// Removes the reservations of a user that haven't started yet, used when the user is deleted.
