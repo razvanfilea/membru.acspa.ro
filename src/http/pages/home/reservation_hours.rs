@@ -35,7 +35,7 @@ pub struct ReservationHours {
 
 impl ReservationHours {
     pub fn has_tournament(&self) -> bool {
-        self.hours.iter().any(|hour| hour.slot.is_tournament())
+        self.hours.iter().any(|hour| hour.slot.is_tournament)
     }
 
     pub async fn fetch(state: &AppState, date: Date) -> sqlx::Result<Self> {

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "update restrictions set hour = $4 where date = $1 and hour = $2 and location = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "82b4aeb75676548843d043b37263f51143aaad789eca9823e2fdac6fbc268e85"
+}

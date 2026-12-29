@@ -42,7 +42,7 @@
     <div class="divided-grid">
     {% for slot in reservation_hours.hours %}
     <div hx-vals:inherited:append='{"hour": {{ slot.slot.hour() }} }' class="flex flex-col gap-2 sm:gap-3">
-        {% if slot.slot.is_tournament() %}
+        {% if slot.slot.is_tournament %}
         <h4 class="flex items-center gap-2 text-lg font-medium">
             <span class="material-symbols-outlined text-warning">trophy</span>
             <span>{{ reservation_hours.description.as_deref().unwrap_or("Turneu") }}

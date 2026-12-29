@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select date as \"date: Date\", hour as \"hour: u8\", created_for from reservations\n        where user_id = $1 and location = $2 and cancelled = false\n            and (date > $3 or (date = $3 and hour * 60 + ifnull(\n                (select slots_start_minute from alternative_days a where a.date = reservations.date\n                    and reservations.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration)), 0\n            ) > $4))",
+  "query": "select date as \"date: Date\", hour as \"hour: u8\", created_for from reservations\n        where user_id = $1 and location = $2 and cancelled = false\n            and (date > $3 or (date = $3 and hour * 60 + ifnull(\n                (select slots_start_minute from alternative_days a where a.date = reservations.date\n                    and reservations.hour = a.slots_start_hour), 0\n            ) > $4))",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       true
     ]
   },
-  "hash": "7c3c434b5b202395d0100d3cd27edd11ac0a23ee095feeec34f289b177facc42"
+  "hash": "064b521e7790a269dc64bc9effc87806eaa517b064b501fd85dca89dfbd28434"
 }

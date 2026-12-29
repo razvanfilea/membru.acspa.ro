@@ -1315,7 +1315,7 @@ mod tournament_day {
     }
 
     #[sqlx::test]
-    async fn reservations_follow_their_shortened_slot(pool: SqlitePool) -> sqlx::Result<()> {
+    async fn overlapped_slots_lose_their_reservations(pool: SqlitePool) -> sqlx::Result<()> {
         let (location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
         book(&pool, &location, &user_1, 18).await.unwrap();
         book(&pool, &location, &user_2, 20).await.unwrap();
@@ -1327,91 +1327,55 @@ mod tournament_day {
         .execute(&pool)
         .await?;
 
-        // 15-19 leaves 19-20 of the first slot
+        // 15-19 overlaps only a part of 18-20
         set_tournament(&pool, &location, Some((15, None, 4))).await?;
+        assert_eq!(reservations(&pool).await?, [(2000, 20, false)]);
         assert_eq!(
-            reservations(&pool).await?,
-            [(1000, 19, false), (2000, 20, false)]
-        );
-        assert_eq!(
-            query_scalar!("select hour from restrictions")
+            query_scalar!("select count(*) from restrictions")
                 .fetch_one(&pool)
                 .await?,
-            Some(19)
+            0
         );
         assert_eq!(
-            book(&pool, &location, &user_2, 18).await,
+            book(&pool, &location, &user_1, 18).await,
             Err(ReservationError::InvalidHour)
-        );
-
-        // Deleting the tournament removes only its own reservations
-        book(&pool, &location, &user_2, 15).await.unwrap();
-        set_tournament(&pool, &location, None).await?;
-        assert_eq!(
-            reservations(&pool).await?,
-            [(1000, 18, false), (2000, 20, false)]
         );
         Ok(())
     }
 
     #[sqlx::test]
-    async fn covered_slots_lose_their_reservations(pool: SqlitePool) -> sqlx::Result<()> {
+    async fn moving_and_deleting_the_tournament(pool: SqlitePool) -> sqlx::Result<()> {
         let (location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
+        set_tournament(&pool, &location, Some((16, None, 2))).await?;
+        book(&pool, &location, &user_1, 16).await.unwrap();
         book(&pool, &location, &user_1, 18).await.unwrap();
         book(&pool, &location, &user_2, 20).await.unwrap();
 
+        // Its reservations move to 18, where the regular ones are deleted
         set_tournament(&pool, &location, Some((18, None, 2))).await?;
+        assert_eq!(
+            reservations(&pool).await?,
+            [(1000, 18, false), (2000, 20, false)]
+        );
+
+        // Deleting it removes only its own reservations
+        set_tournament(&pool, &location, None).await?;
         assert_eq!(reservations(&pool).await?, [(2000, 20, false)]);
         Ok(())
     }
 
     #[sqlx::test]
-    async fn moving_the_tournament_can_swap_hours(pool: SqlitePool) -> sqlx::Result<()> {
-        let (location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
-        set_tournament(&pool, &location, Some((18, None, 1))).await?;
-        book(&pool, &location, &user_1, 18).await.unwrap();
-        book(&pool, &location, &user_2, 19).await.unwrap();
-
-        set_tournament(&pool, &location, Some((19, None, 1))).await?;
-        assert_eq!(
-            reservations(&pool).await?,
-            [(2000, 18, false), (1000, 19, false)]
-        );
-        Ok(())
-    }
-
-    #[sqlx::test]
-    async fn joined_slots_respect_the_capacity(pool: SqlitePool) -> sqlx::Result<()> {
-        let (mut location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
-        location.slot_duration = 3;
-        location.slots_per_day = 1;
-
-        set_tournament(&pool, &location, Some((19, None, 1))).await?;
-        book(&pool, &location, &user_1, 18).await.unwrap();
-        book(&pool, &location, &user_1, 20).await.unwrap();
-        book(&pool, &location, &user_2, 20).await.unwrap();
-        query!("update reservations set in_waiting = false")
-            .execute(&pool)
-            .await?;
-
-        set_tournament(&pool, &location, None).await?;
-        assert_eq!(
-            reservations(&pool).await?,
-            [(1000, 18, false), (2000, 18, true)]
-        );
-        Ok(())
-    }
-
-    #[sqlx::test]
-    async fn slot_after_the_tournament_starts_at_its_minute(pool: SqlitePool) -> sqlx::Result<()> {
+    async fn only_the_tournament_uses_the_start_minute(pool: SqlitePool) -> sqlx::Result<()> {
         let (location, user, _, admin) = setup(&pool, 3, 0).await?;
-        set_tournament(&pool, &location, Some((16, Some(30), 2))).await?;
-        book(&pool, &location, &user, 18).await.unwrap();
+        set_tournament(&pool, &location, Some((17, Some(30), 2))).await?;
+        book(&pool, &location, &user, 17).await.unwrap();
+        book(&pool, &location, &user, 20).await.unwrap();
 
+        // Nothing has started at 17:10, then at 20:10 both have
         let mut tx = pool.begin().await?;
-        let started = datetime!(2024-07-11 18:30:00 +00:00:00);
-        let upcoming = datetime!(2024-07-11 18:10:00 +00:00:00);
-        for (now, removed) in [(started, 0), (upcoming, 1)] {
+        let started = datetime!(2024-07-11 20:10:00 +00:00:00);
+        let upcoming = datetime!(2024-07-11 17:10:00 +00:00:00);
+        for (now, removed) in [(started, 0), (upcoming, 2)] {
             assert_eq!(
                 remove_upcoming_reservations(&mut tx, &location, now, user.id, admin.id).await?,
                 removed

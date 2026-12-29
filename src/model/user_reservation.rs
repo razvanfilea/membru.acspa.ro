@@ -81,7 +81,7 @@ impl GroupedUserReservations {
         let year_str = year.to_string();
         let reservations = query_as!(
             UserReservation,
-            "select r.date, r.hour, case when r.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration) then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r
+            "select r.date, r.hour, case when r.hour = a.slots_start_hour then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r
              left join alternative_days a on a.date = r.date
              where user_id = $1 and cancelled = $2 and created_for is null and strftime('%Y', r.date) = $3",
             user_id,

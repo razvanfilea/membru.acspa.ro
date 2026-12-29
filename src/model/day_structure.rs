@@ -2,10 +2,6 @@ use crate::model::location::Location;
 use sqlx::{SqliteExecutor, query};
 use time::{Date, Weekday};
 
-/// Parts of a regular slot shorter than this are not offered next to a tournament.
-/// Together with tournaments lasting whole hours, it also keeps start hours unique within a day.
-const MIN_SLOT_MINUTES: i64 = 60;
-
 /// Evenly spaced slots, before a tournament takes its part of the day
 #[derive(Clone, Copy)]
 pub struct Schedule {
@@ -20,20 +16,13 @@ pub const HOLIDAY_SCHEDULE: Schedule = Schedule {
     slots_per_day: 4,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum SlotKind {
-    /// Holds the position in the day's [`Schedule`], which stays the same when the slot is shortened
-    Regular(i64),
-    Tournament,
-}
-
 /// Times are in minutes from midnight. Reservations refer to a slot by its start hour.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Slot {
     pub start: i64,
     pub end: i64,
     pub capacity: Option<i64>,
-    pub kind: SlotKind,
+    pub is_tournament: bool,
 }
 
 impl Slot {
@@ -51,10 +40,6 @@ impl Slot {
 
     pub fn end_time(&self) -> String {
         format_minutes(self.end)
-    }
-
-    pub fn is_tournament(&self) -> bool {
-        self.kind == SlotKind::Tournament
     }
 }
 
@@ -78,7 +63,7 @@ impl DayStructure {
                     start,
                     end: start + duration,
                     capacity: None,
-                    kind: SlotKind::Regular(index),
+                    is_tournament: false,
                 }
             })
             .collect();
@@ -89,24 +74,10 @@ impl DayStructure {
         }
     }
 
-    /// Adds the tournament and leaves the regular slots only the time it doesn't use
+    /// Adds the tournament and removes the regular slots it overlaps, even partly
     fn with_tournament(mut self, tournament: Slot) -> Self {
-        self.slots = self
-            .slots
-            .into_iter()
-            .flat_map(|slot| {
-                let before = Slot {
-                    end: slot.end.min(tournament.start),
-                    ..slot.clone()
-                };
-                let after = Slot {
-                    start: slot.start.max(tournament.end),
-                    ..slot
-                };
-                [before, after]
-            })
-            .filter(|slot| slot.end - slot.start >= MIN_SLOT_MINUTES)
-            .collect();
+        self.slots
+            .retain(|slot| slot.end <= tournament.start || slot.start >= tournament.end);
         self.slots.push(tournament);
         self.slots.sort_by_key(|slot| slot.start);
         self
@@ -149,7 +120,7 @@ impl DayStructure {
                 start,
                 end: start + day.slot_duration * 60,
                 capacity: day.slot_capacity,
-                kind: SlotKind::Tournament,
+                is_tournament: true,
             })
         } else {
             Self::regular(Schedule {
@@ -181,16 +152,12 @@ mod tests {
             start,
             end: start + hours * 60,
             capacity: Some(14),
-            kind: SlotKind::Tournament,
+            is_tournament: true,
         });
-
-        let mut hours: Vec<_> = day.iter().collect();
-        hours.dedup();
-        assert_eq!(hours.len(), day.slots.len(), "Start hours must be unique");
 
         day.slots
             .iter()
-            .filter(|slot| !slot.is_tournament())
+            .filter(|slot| !slot.is_tournament)
             .map(|slot| format!("{}-{}", slot.start_time(), slot.end_time()))
             .collect()
     }
@@ -204,46 +171,22 @@ mod tests {
     }
 
     #[test]
-    fn partly_overlapped_slots_are_shortened() {
+    fn partly_overlapped_slots_are_removed() {
         assert_eq!(
             regular_slots(WEEKDAY_SCHEDULE, (15, 0), 4),
-            [
-                "10:00-12:00",
-                "12:00-14:00",
-                "14:00-15:00",
-                "19:00-20:00",
-                "20:00-22:00"
-            ]
+            ["10:00-12:00", "12:00-14:00", "20:00-22:00"]
         );
         assert_eq!(
             regular_slots(HOLIDAY_SCHEDULE, (15, 0), 4),
-            ["10:00-13:00", "13:00-15:00", "19:00-22:00"]
+            ["10:00-13:00", "19:00-22:00"]
         );
-        assert_eq!(
-            regular_slots(HOLIDAY_SCHEDULE, (10, 30), 6),
-            ["16:30-19:00", "19:00-22:00"]
-        );
-    }
-
-    #[test]
-    fn parts_under_an_hour_are_dropped() {
         assert_eq!(
             regular_slots(HOLIDAY_SCHEDULE, (10, 30), 5),
             ["16:00-19:00", "19:00-22:00"]
         );
-    }
-
-    #[test]
-    fn short_tournament_splits_a_slot() {
         assert_eq!(
-            regular_slots(HOLIDAY_SCHEDULE, (14, 0), 1),
-            [
-                "10:00-13:00",
-                "13:00-14:00",
-                "15:00-16:00",
-                "16:00-19:00",
-                "19:00-22:00"
-            ]
+            regular_slots(HOLIDAY_SCHEDULE, (10, 30), 6),
+            ["19:00-22:00"]
         );
     }
 }

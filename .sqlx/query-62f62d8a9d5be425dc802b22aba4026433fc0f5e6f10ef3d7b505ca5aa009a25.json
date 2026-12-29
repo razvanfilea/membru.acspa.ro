@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select r.date, r.hour, case when r.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration) then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r\n             left join alternative_days a on a.date = r.date\n             where user_id = $1 and cancelled = $2 and created_for is null and strftime('%Y', r.date) = $3",
+  "query": "select r.date, r.hour, case when r.hour = a.slots_start_hour then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r\n             left join alternative_days a on a.date = r.date\n             where user_id = $1 and cancelled = $2 and created_for is null and strftime('%Y', r.date) = $3",
   "describe": {
     "columns": [
       {
@@ -89,5 +89,5 @@
       false
     ]
   },
-  "hash": "c531f935e2ebc33958d218e45979ce15b43ea03683eece52e6d861328e5dac30"
+  "hash": "62f62d8a9d5be425dc802b22aba4026433fc0f5e6f10ef3d7b505ca5aa009a25"
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "delete from reservations\n        where user_id = $1 and location = $2 and cancelled = true\n            and (date > $3 or (date = $3 and hour * 60 + ifnull(\n                (select slots_start_minute from alternative_days a where a.date = reservations.date\n                    and reservations.hour = a.slots_start_hour), 0\n            ) > $4))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "f5a7e6facb21779d3c9a66a863a0db590e09e1c1d9c02d7e42d3272a390c724b"
+}

@@ -132,13 +132,13 @@ pub async fn remove_upcoming_reservations(
     let current_minutes = i64::from(now.hour()) * 60 + i64::from(now.minute());
 
     // Same boundary as `is_cancellable_at`: a slot is upcoming until it starts.
-    // Only the tournament and the slot shortened by its end can start at `slots_start_minute`
+    // Only the tournament can start at `slots_start_minute`, the other slots start on the hour
     let upcoming = query!(
         r#"select date as "date: Date", hour as "hour: u8", created_for from reservations
         where user_id = $1 and location = $2 and cancelled = false
             and (date > $3 or (date = $3 and hour * 60 + ifnull(
                 (select slots_start_minute from alternative_days a where a.date = reservations.date
-                    and reservations.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration)), 0
+                    and reservations.hour = a.slots_start_hour), 0
             ) > $4))"#,
         user_id,
         location.id,
@@ -167,7 +167,7 @@ pub async fn remove_upcoming_reservations(
         where user_id = $1 and location = $2 and cancelled = true
             and (date > $3 or (date = $3 and hour * 60 + ifnull(
                 (select slots_start_minute from alternative_days a where a.date = reservations.date
-                    and reservations.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration)), 0
+                    and reservations.hour = a.slots_start_hour), 0
             ) > $4))",
         user_id,
         location.id,
