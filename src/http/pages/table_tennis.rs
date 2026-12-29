@@ -1,7 +1,7 @@
 use crate::http::error::{HttpError, HttpResult};
 use crate::http::pages::AuthSession;
 use axum::http::header::CACHE_CONTROL;
-use axum::response::{IntoResponse, Redirect};
+use axum::response::{IntoResponse, Redirect, Response};
 use serde::Deserialize;
 use serde_json::json;
 use std::time::Duration;
@@ -10,6 +10,7 @@ use tracing::{error, info};
 use ureq::Agent;
 
 const SITE_URL: &str = "https://tt.acspa.ro/";
+const LIVE_URL: &str = "https://tt.acspa.ro/?live=1";
 const LOGIN_LINK_URL: &str = "https://tt.acspa.ro/ext.php?a=login_link";
 const LOGIN_URL_PREFIX: &str = "https://tt.acspa.ro/sso.php?";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
@@ -55,6 +56,11 @@ fn validate_login_url(url: String) -> Result<String, String> {
 
 pub async fn open_table_tennis(auth_session: AuthSession) -> HttpResult {
     let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
+
+    if !user.admin_panel_access {
+        return Ok(redirect(LIVE_URL));
+    }
+
     let name = user.name.clone();
 
     let url = match task::spawn_blocking(move || request_login_link(&name))
@@ -71,7 +77,11 @@ pub async fn open_table_tennis(auth_session: AuthSession) -> HttpResult {
         }
     };
 
-    Ok(([(CACHE_CONTROL, "no-store")], Redirect::to(&url)).into_response())
+    Ok(redirect(&url))
+}
+
+fn redirect(url: &str) -> Response {
+    ([(CACHE_CONTROL, "no-store")], Redirect::to(url)).into_response()
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ use axum_login::{login_required, permission_required};
 mod admin;
 mod home;
 pub mod notification_template;
+mod table_tennis;
 mod user;
 
 pub type AuthSession = axum_login::AuthSession<UserAuthenticator>;
@@ -25,6 +26,7 @@ pub fn router() -> Router<AppState> {
     let authenticated_router = Router::<AppState>::new()
         .merge(home::router())
         .merge(user::user_router())
+        .route("/tt", get(table_tennis::open_table_tennis))
         .route("/logout", post(login::logout))
         .route_layer(login_required!(UserAuthenticator, login_url = "/login"));
 
