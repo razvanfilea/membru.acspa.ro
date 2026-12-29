@@ -1,11 +1,22 @@
 {
   "db_name": "SQLite",
-  "query": "select slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description, slot_capacity, consumes_reservation\n             from alternative_days where date = $1",
+  "query": "select type as kind, slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description, slot_capacity\n             from alternative_days where date = $1",
   "describe": {
     "columns": [
       {
-        "name": "slots_start_hour",
+        "name": "kind",
         "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alternative_days",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "name": "slots_start_hour",
+        "ordinal": 1,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -16,7 +27,7 @@
       },
       {
         "name": "slots_start_minute",
-        "ordinal": 1,
+        "ordinal": 2,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -27,7 +38,7 @@
       },
       {
         "name": "slot_duration",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -38,7 +49,7 @@
       },
       {
         "name": "slots_per_day",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -49,7 +60,7 @@
       },
       {
         "name": "description",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,23 +71,12 @@
       },
       {
         "name": "slot_capacity",
-        "ordinal": 5,
+        "ordinal": 6,
         "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "alternative_days",
             "name": "slot_capacity"
-          }
-        }
-      },
-      {
-        "name": "consumes_reservation",
-        "ordinal": 6,
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "alternative_days",
-            "name": "consumes_reservation"
           }
         }
       }
@@ -86,13 +86,13 @@
     },
     "nullable": [
       false,
+      false,
       true,
       false,
       false,
       true,
-      true,
-      false
+      true
     ]
   },
-  "hash": "a34d01721b85bb3bd8863386f51d9749d9c245409a103abf1e62742145d04113"
+  "hash": "0de9a1bd25454bea9a303be78fe9e8a7ee6056ce24e6f1b01c5f1137e18b3b31"
 }

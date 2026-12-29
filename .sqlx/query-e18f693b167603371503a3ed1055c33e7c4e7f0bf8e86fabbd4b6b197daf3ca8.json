@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "delete from alternative_days where date = $1 and type = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "e18f693b167603371503a3ed1055c33e7c4e7f0bf8e86fabbd4b6b197daf3ca8"
+}

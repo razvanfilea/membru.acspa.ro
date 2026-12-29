@@ -1,6 +1,8 @@
 use crate::http::AppState;
 use crate::http::error::{HttpResult, bail};
+use crate::model::day_structure::DayStructure;
 use crate::model::user_reservation::UserReservation;
+use crate::reservation::reschedule_day;
 use crate::utils::date_formats::DateFormatExt;
 use axum::Router;
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, query, query_as, query_scalar};
@@ -32,11 +34,11 @@ struct NewAlternativeDay {
 }
 
 async fn add_alternative_day(
-    write_pool: &SqlitePool,
+    state: &AppState,
     day: NewAlternativeDay,
     day_type: AlternativeDayType,
 ) -> HttpResult<()> {
-    let mut tx = write_pool.begin().await?;
+    let mut tx = state.write_pool.begin().await?;
 
     if alt_day_exists(tx.as_mut(), day.date).await? {
         return Err(bail(format!(
@@ -45,7 +47,10 @@ async fn add_alternative_day(
         )));
     }
 
-    let day_type = day_type.as_ref();
+    let old_structure =
+        DayStructure::fetch_or_default(tx.as_mut(), day.date, &state.location).await?;
+
+    let type_name = day_type.as_ref();
     let description = day
         .description
         .map(|description| description.trim().to_string())
@@ -56,7 +61,7 @@ async fn add_alternative_day(
         "insert into alternative_days (type, date, description, slots_start_hour, slots_start_minute,
          slot_duration, slot_capacity, slots_per_day, consumes_reservation)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        day_type,
+        type_name,
         day.date,
         description,
         day.start_hour,
@@ -69,10 +74,7 @@ async fn add_alternative_day(
     .execute(tx.as_mut())
     .await?;
 
-    let deleted_reservations = UserReservation::delete_on_day(tx.as_mut(), day.date, None).await?;
-    if deleted_reservations != 0 {
-        info!("{deleted_reservations} reservation were deleted when creating alternative day");
-    }
+    update_reservations(&mut tx, state, day.date, day_type, &old_structure).await?;
 
     tx.commit().await?;
 
@@ -132,17 +134,49 @@ async fn get_alternative_days(
         .await
 }
 
-async fn delete_alternative_day(state: &AppState, date: Date) -> HttpResult<()> {
-    let mut tx = state.write_pool.begin().await?;
-
-    let deleted_reservations = UserReservation::delete_on_day(tx.as_mut(), date, None).await?;
-    if deleted_reservations != 0 {
-        info!("{deleted_reservations} reservation were deleted when deleting alternative day");
+/// Brings the reservations in line with the day's new structure
+async fn update_reservations(
+    tx: &mut SqliteConnection,
+    state: &AppState,
+    date: Date,
+    day_type: AlternativeDayType,
+    old_structure: &DayStructure,
+) -> sqlx::Result<()> {
+    match day_type {
+        AlternativeDayType::Holiday => {
+            let deleted = UserReservation::delete_on_day(&mut *tx, date, None).await?;
+            if deleted != 0 {
+                info!("{deleted} reservations were deleted when changing the holiday on {date}");
+            }
+        }
+        AlternativeDayType::Tournament => {
+            let structure = DayStructure::fetch_or_default(&mut *tx, date, &state.location).await?;
+            reschedule_day(tx, &state.location, date, old_structure, &structure).await?;
+        }
     }
 
-    query!("delete from alternative_days where date = $1", date)
-        .execute(tx.as_mut())
-        .await?;
+    Ok(())
+}
+
+async fn delete_alternative_day(
+    state: &AppState,
+    date: Date,
+    day_type: AlternativeDayType,
+) -> HttpResult<()> {
+    let mut tx = state.write_pool.begin().await?;
+
+    let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
+
+    let type_name = day_type.as_ref();
+    query!(
+        "delete from alternative_days where date = $1 and type = $2",
+        date,
+        type_name
+    )
+    .execute(tx.as_mut())
+    .await?;
+
+    update_reservations(&mut tx, state, date, day_type, &old_structure).await?;
 
     tx.commit().await?;
 

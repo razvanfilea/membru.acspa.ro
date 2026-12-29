@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select r.date, r.hour, a.slots_start_minute as 'start_minute?', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r\n             left join alternative_days a on a.date = r.date\n             where user_id = $1 and cancelled = $2 and created_for is null and strftime('%Y', r.date) = $3",
+  "query": "select r.date, r.hour, case when r.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration) then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r\n             left join alternative_days a on a.date = r.date\n             where user_id = $1 and cancelled = $2 and created_for is null and strftime('%Y', r.date) = $3",
   "describe": {
     "columns": [
       {
@@ -26,15 +26,10 @@
         }
       },
       {
-        "name": "start_minute?",
+        "name": "start_minute?: i64",
         "ordinal": 2,
         "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "alternative_days",
-            "name": "slots_start_minute"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "name": "as_guest",
@@ -94,5 +89,5 @@
       false
     ]
   },
-  "hash": "27f0acfebd3b2e0a04607d4cf1a93fc6ead9fa4afe71cc73a5c356dcbb403333"
+  "hash": "c531f935e2ebc33958d218e45979ce15b43ea03683eece52e6d861328e5dac30"
 }

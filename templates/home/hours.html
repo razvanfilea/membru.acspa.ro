@@ -2,7 +2,7 @@
 {% import "admin/guests/add_guest_form.html" as add_guest %}
 
 {% macro res_btn(index, id, res) %}
-<button {% if id != "cancelled" %} popovertarget="popover_{{ id }}_{{ slot.start_hour }}_{{ index }}"{% endif %}
+<button {% if id != "cancelled" %} popovertarget="popover_{{ id }}_{{ slot.slot.hour() }}_{{ index }}"{% endif %}
         class="btn-reservation
     {{ color_mapper::map_rust_color(res.color) }}
     {% if id == "cancelled" %}border-2 border-error/90 opacity-75{% endif %}
@@ -20,12 +20,12 @@
 </button>
 
 {% if id != "cancelled" && enable_editing && (user.admin_panel_access || user.id == res.user_id) %}
-<div id="popover_{{ id }}_{{ slot.start_hour }}_{{ index }}" class="rounded-2xl" popover>
+<div id="popover_{{ id }}_{{ slot.slot.hour() }}_{{ index }}" class="rounded-2xl" popover>
     <div class="p-6 flex flex-col gap-4">
-        <p>Rezervarea de la ora <b>{{ slot.start_hour }}</b> pe numele <b>{{ res.name }}</b></p>
+        <p>Rezervarea de la ora <b>{{ slot.slot.hour() }}</b> pe numele <b>{{ res.name }}</b></p>
 
         <button class="btn btn-error"
-                hx-delete='/reservation?date={{ selected_date }}&hour={{ slot.start_hour }}&user_id={{ res.user_id }}
+                hx-delete='/reservation?date={{ selected_date }}&hour={{ slot.slot.hour() }}&user_id={{ res.user_id }}
 {%- if let Some(created_for) = res.created_for %}&created_for={{ created_for|urlencode }}{% endif %}'>
             Anulează
         </button>
@@ -36,21 +36,20 @@
 {% endmacro %}
 
 <div id="hours">
-    {% if reservation_hours.description.is_some() || reservation_hours.capacity.is_some() %}
-    <h4 class="text-xl mb-2">
-        {% if let Some(description) = reservation_hours.description %}
-        <span class="font-medium underline">{{ description }}</span>
-        {% endif %}
-        {% if let Some(capacity) = reservation_hours.capacity %}
-        <span> - Maxim {{ capacity }}</span>
-        {% endif %}
-    </h4>
+    {% if let Some(description) = reservation_hours.description && !reservation_hours.has_tournament() %}
+    <h4 class="text-xl mb-2 font-medium underline">{{ description }}</h4>
     {% endif %}
     <div class="divided-grid">
     {% for slot in reservation_hours.hours %}
-    <div hx-vals:inherited:append='{"hour": {{ slot.start_hour }} }' class="flex flex-col gap-2 sm:gap-3">
-        {% let minute = format!(":{:02}", slot.minute.unwrap_or_default()) %}
-        <h5 class="font-semibold">Ora {{ slot.start_hour }}{{ minute }} - {{ slot.end_hour }}{{ minute }}</h5>
+    <div hx-vals:inherited:append='{"hour": {{ slot.slot.hour() }} }' class="flex flex-col gap-2 sm:gap-3">
+        {% if slot.slot.is_tournament() %}
+        <h4 class="flex items-center gap-2 text-lg font-medium">
+            <span class="material-symbols-outlined text-warning">trophy</span>
+            <span>{{ reservation_hours.description.as_deref().unwrap_or("Turneu") }}
+                {%- if let Some(capacity) = slot.slot.capacity %} - Maxim {{ capacity }}{% endif %}</span>
+        </h4>
+        {% endif %}
+        <h5 class="font-semibold">Ora {{ slot.slot.start_time() }} - {{ slot.slot.end_time() }}</h5>
 
         {% if let Ok(reservations) = slot.reservations %}
         {% if !reservations.active.is_empty() %}
@@ -98,7 +97,7 @@
                    class="btn btn-md btn-outline btn-accent w-min"/>
 
             {% if user.admin_panel_access %}
-            <button class="btn btn-md btn-outline btn-info" popovertarget="popover_create_guest_{{ slot.start_hour }}">
+            <button class="btn btn-md btn-outline btn-info" popovertarget="popover_create_guest_{{ slot.slot.hour() }}">
                 Adaugă invitat
             </button>
             {% endif %}
@@ -106,9 +105,9 @@
 
         {% if user.admin_panel_access %}
         {% let guest_date = selected_date.to_iso() %}
-        {% let guest_hour = slot.start_hour %}
+        {% let guest_hour = slot.slot.hour() %}
         {% let guest_form_id = format!("home_guest_{}", guest_hour) %}
-        <div id="popover_create_guest_{{ slot.start_hour }}" class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
+        <div id="popover_create_guest_{{ slot.slot.hour() }}" class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
             <p class="mb-4">Adaugă un invitat la ora <b>{{ guest_hour }}</b></p>
             {% call add_guest::form(guest_form_id) %}
             <input type="hidden" name="date" value="{{ guest_date }}">

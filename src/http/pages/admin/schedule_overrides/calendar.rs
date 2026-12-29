@@ -305,10 +305,11 @@ async fn get_tournament_participants(
         r#"select ifnull(r.created_for, u.name) as "name: String"
            from reservations r
            inner join users u on r.user_id = u.id
-           where r.date = $1 and r.location = $2 and r.cancelled = 0 and r.in_waiting = 0
+           where r.date = $1 and r.location = $2 and r.hour = $3 and r.cancelled = 0 and r.in_waiting = 0
            order by r.created_at"#,
         tournament.date,
-        state.location.id
+        state.location.id,
+        tournament.start_hour
     )
     .fetch_all(&state.read_pool)
     .await?;

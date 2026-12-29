@@ -5,7 +5,7 @@ use crate::http::pages::admin::schedule_overrides::{
     AlternativeDay, AlternativeDayType, NewAlternativeDay, add_alternative_day,
     delete_alternative_day, get_alternative_day,
 };
-use crate::model::day_structure::HOLIDAY_DAY_STRUCTURE;
+use crate::model::day_structure::HOLIDAY_SCHEDULE;
 use crate::utils::date_formats::IsoDate;
 use crate::utils::local_date;
 use axum::extract::{Path, State};
@@ -44,19 +44,19 @@ async fn create_holiday(
         return Err(bail("Nu se pot modifica datele din trecut"));
     }
 
-    let day_structure = &HOLIDAY_DAY_STRUCTURE;
+    let schedule = HOLIDAY_SCHEDULE;
     let day = NewAlternativeDay {
         date,
         description: new_day.description.clone(),
-        start_hour: day_structure.slots_start_hour as u8,
+        start_hour: schedule.start_hour as u8,
         start_minute: 0,
-        duration: day_structure.slot_duration as u8,
+        duration: schedule.slot_duration as u8,
         capacity: None,
-        slots_per_day: day_structure.slots_per_day as u8,
+        slots_per_day: schedule.slots_per_day as u8,
         consumes_reservation: true,
     };
 
-    add_alternative_day(&state.write_pool, day, AlternativeDayType::Holiday).await?;
+    add_alternative_day(&state, day, AlternativeDayType::Holiday).await?;
 
     info!(
         "Added free day with date: {} and description {}",
@@ -74,6 +74,6 @@ async fn delete_holiday(State(state): State<AppState>, Path(date): Path<IsoDate>
         return Err(bail("Nu se pot modifica datele din trecut"));
     }
 
-    delete_alternative_day(&state, date).await?;
+    delete_alternative_day(&state, date, AlternativeDayType::Holiday).await?;
     day_details_response(state, date).await
 }

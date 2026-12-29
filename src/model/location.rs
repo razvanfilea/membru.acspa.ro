@@ -1,4 +1,4 @@
-use crate::model::day_structure::DayStructure;
+use crate::model::day_structure::Schedule;
 use std::borrow::Cow;
 
 pub struct Location {
@@ -11,12 +11,11 @@ pub struct Location {
 }
 
 impl Location {
-    pub fn day_structure(&self) -> DayStructure {
-        DayStructure::new(
-            self.slots_start_hour,
-            self.slot_duration,
-            self.slots_per_day,
-            true,
-        )
+    pub fn schedule(&self) -> Schedule {
+        Schedule {
+            start_hour: self.slots_start_hour,
+            slot_duration: self.slot_duration,
+            slots_per_day: self.slots_per_day,
+        }
     }
 }

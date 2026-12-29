@@ -10,16 +10,11 @@ use time::{Date, OffsetDateTime};
 fn check_parameters_validity(
     now: OffsetDateTime,
     user: &User,
-    day_structure: &DayStructure,
     selected_date: Date,
     selected_hour: u8,
 ) -> ReservationResult<()> {
     let now_date = now.date();
     let now_hour = now.time().hour();
-
-    if !day_structure.is_hour_valid(selected_hour) {
-        return Err(ReservationError::InvalidHour);
-    }
 
     if selected_date < now_date {
         return Err(ReservationError::PastDate);
@@ -97,7 +92,11 @@ pub async fn is_reservation_possible(
 ) -> ReservationResult {
     let day_structure = DayStructure::fetch_or_default(&mut *tx, selected_date, location).await?;
 
-    check_parameters_validity(now, user, &day_structure, selected_date, selected_hour)?;
+    let slot = day_structure
+        .slot_at(selected_hour)
+        .ok_or(ReservationError::InvalidHour)?;
+
+    check_parameters_validity(now, user, selected_date, selected_hour)?;
 
     check_reservation_already_exists(
         &mut *tx,
@@ -117,9 +116,7 @@ pub async fn is_reservation_possible(
         ReservationsCount::fetch_for_slot(&mut *tx, location, selected_date, selected_hour).await?;
     let total_reservations = slot_reservations.member + slot_reservations.guest;
 
-    let capacity = day_structure
-        .slot_capacity
-        .unwrap_or(location.slot_capacity);
+    let capacity = slot.capacity.unwrap_or(location.slot_capacity);
 
     let user_reservations_count =
         ReservationsCount::fetch_user_week(&mut *tx, user, selected_date).await?;

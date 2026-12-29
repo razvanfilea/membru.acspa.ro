@@ -3,10 +3,11 @@ use crate::http::error::{HttpError, HttpResult, OrBail, bail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
     AlternativeDay, AlternativeDayType, NewAlternativeDay, add_alternative_day,
-    delete_alternative_day, get_alternative_day, get_alternative_days,
+    delete_alternative_day, get_alternative_day, get_alternative_days, update_reservations,
 };
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
+use crate::model::day_structure::DayStructure;
 use crate::model::user::User;
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
@@ -123,7 +124,7 @@ async fn create_tournament(
         consumes_reservation: tournament.consumes_reservation == Some("on".to_string()),
     };
 
-    add_alternative_day(&state.write_pool, day, AlternativeDayType::Tournament).await?;
+    add_alternative_day(&state, day, AlternativeDayType::Tournament).await?;
 
     info!(
         "Added tournament with date: {} and description {}",
@@ -182,9 +183,10 @@ async fn update_tournament(
 
     let mut tx = state.write_pool.begin().await?;
 
-    let current = get_tournament_day(&state.read_pool, date)
+    get_tournament_day(tx.as_mut(), date)
         .await?
         .or_bail("Nu exista acest turneu")?;
+    let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
 
     let consumes_reservation = updated.consumes_reservation == Some("on".to_string());
     let start_minute = Some(updated.start_minute).filter(|minute| (1..60).contains(minute));
@@ -207,19 +209,14 @@ async fn update_tournament(
 
     info!("Tournament at date {date} was updated: {updated:?}");
 
-    if current.start_hour != updated.start_hour {
-        let rows_affected = query!(
-            "update reservations set hour = $3 where date = $1 and hour = $2",
-            date,
-            current.start_hour,
-            updated.start_hour
-        )
-        .execute(&mut *tx)
-        .await?
-        .rows_affected();
-
-        info!("{rows_affected} reservations were updated when changing tournament start hour");
-    }
+    update_reservations(
+        &mut tx,
+        &state,
+        date,
+        AlternativeDayType::Tournament,
+        &old_structure,
+    )
+    .await?;
 
     tx.commit().await?;
 
@@ -234,7 +231,7 @@ async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDa
         return Err(bail("Nu se pot modifica datele din trecut"));
     }
 
-    delete_alternative_day(&state, date).await?;
+    delete_alternative_day(&state, date, AlternativeDayType::Tournament).await?;
     let _ = state.reservation_notifier.send(());
     Ok(().into_response())
 }

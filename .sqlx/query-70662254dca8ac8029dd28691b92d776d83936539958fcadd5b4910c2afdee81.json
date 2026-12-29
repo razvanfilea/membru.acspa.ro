@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "update reservations set hour = $4 where date = $1 and hour = $2 and location = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "70662254dca8ac8029dd28691b92d776d83936539958fcadd5b4910c2afdee81"
+}

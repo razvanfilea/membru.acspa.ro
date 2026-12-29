@@ -4,7 +4,7 @@ use sqlx::{SqliteConnection, SqliteTransaction, query, query_scalar};
 use time::{Date, OffsetDateTime};
 use tracing::info;
 
-/// A reservation can be cancelled until its slot starts, `start_minute` is the day's `slots_start_minute`
+/// A reservation can be cancelled until its slot starts, `start_minute` is the minute the slot starts at
 pub fn is_cancellable_at(
     date: Date,
     hour: u8,
@@ -91,7 +91,8 @@ async fn cancel_reservation_in(
     let day_structure = DayStructure::fetch_or_default(&mut *tx, date, location).await?;
 
     let effective_capacity = day_structure
-        .slot_capacity
+        .slot_at(hour)
+        .and_then(|slot| slot.capacity)
         .unwrap_or(location.slot_capacity);
 
     if count < effective_capacity {
@@ -130,12 +131,14 @@ pub async fn remove_upcoming_reservations(
     let today = now.date();
     let current_minutes = i64::from(now.hour()) * 60 + i64::from(now.minute());
 
-    // Same boundary as `is_cancellable_at`: a slot is upcoming until it starts
+    // Same boundary as `is_cancellable_at`: a slot is upcoming until it starts.
+    // Only the tournament and the slot shortened by its end can start at `slots_start_minute`
     let upcoming = query!(
         r#"select date as "date: Date", hour as "hour: u8", created_for from reservations
         where user_id = $1 and location = $2 and cancelled = false
             and (date > $3 or (date = $3 and hour * 60 + ifnull(
-                (select slots_start_minute from alternative_days a where a.date = reservations.date), 0
+                (select slots_start_minute from alternative_days a where a.date = reservations.date
+                    and reservations.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration)), 0
             ) > $4))"#,
         user_id,
         location.id,
@@ -163,7 +166,8 @@ pub async fn remove_upcoming_reservations(
         "delete from reservations
         where user_id = $1 and location = $2 and cancelled = true
             and (date > $3 or (date = $3 and hour * 60 + ifnull(
-                (select slots_start_minute from alternative_days a where a.date = reservations.date), 0
+                (select slots_start_minute from alternative_days a where a.date = reservations.date
+                    and reservations.hour in (a.slots_start_hour, a.slots_start_hour + a.slot_duration)), 0
             ) > $4))",
         user_id,
         location.id,

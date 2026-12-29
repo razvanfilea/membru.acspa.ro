@@ -1,5 +1,5 @@
 use crate::http::AppState;
-use crate::model::day_structure::DayStructure;
+use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::restriction::Restriction;
 use crate::utils::CssColor;
 use itertools::{Either, Itertools};
@@ -24,19 +24,20 @@ pub struct Reservations {
 }
 
 pub struct ReservationsSlot {
-    pub start_hour: u8,
-    pub minute: Option<u8>,
-    pub end_hour: u8,
+    pub slot: Slot,
     pub reservations: Result<Reservations, String>,
 }
 
 pub struct ReservationHours {
     pub description: Option<String>,
     pub hours: Vec<ReservationsSlot>,
-    pub capacity: Option<u8>,
 }
 
 impl ReservationHours {
+    pub fn has_tournament(&self) -> bool {
+        self.hours.iter().any(|hour| hour.slot.is_tournament())
+    }
+
     pub async fn fetch(state: &AppState, date: Date) -> sqlx::Result<Self> {
         let day_structure =
             DayStructure::fetch_or_default(&state.read_pool, date, &state.location).await?;
@@ -53,16 +54,14 @@ impl ReservationHours {
         if let Some(restriction) = restrictions.first().filter(|r| r.hour.is_none()) {
             return Ok(Self {
                 hours: day_structure
-                    .iter()
-                    .map(|hour| ReservationsSlot {
-                        start_hour: hour,
-                        minute: None,
-                        end_hour: hour + day_structure.slot_duration as u8,
+                    .slots
+                    .into_iter()
+                    .map(|slot| ReservationsSlot {
+                        slot,
                         reservations: Err(restriction.message.clone()),
                     })
                     .collect(),
                 description: day_structure.description,
-                capacity: None,
             });
         }
 
@@ -81,18 +80,17 @@ impl ReservationHours {
         .await?;
 
         let hours = day_structure
-            .iter()
-            .map(|hour| {
-                let end_hour = hour + day_structure.slot_duration as u8;
+            .slots
+            .into_iter()
+            .map(|slot| {
+                let hour = slot.hour();
 
                 if let Some(restriction) = restrictions
                     .iter()
                     .find(|restriction| restriction.hour == Some(hour as i64))
                 {
                     return ReservationsSlot {
-                        start_hour: hour,
-                        minute: None,
-                        end_hour,
+                        slot,
                         reservations: Err(restriction.message.clone()),
                     };
                 }
@@ -129,9 +127,7 @@ impl ReservationHours {
                 let (active, waiting) = list.into_iter().partition(|r| !r.waiting);
 
                 ReservationsSlot {
-                    start_hour: hour,
-                    minute: day_structure.slots_start_minute.map(|minute| minute as u8),
-                    end_hour,
+                    slot,
                     reservations: Ok(Reservations {
                         active,
                         waiting,
@@ -141,14 +137,9 @@ impl ReservationHours {
             })
             .collect();
 
-        let capacity = DayStructure::fetch_for_date(tx.as_mut(), date)
-            .await?
-            .and_then(|day| day.slot_capacity.map(|capacity| capacity as u8));
-
         Ok(Self {
             description: day_structure.description,
             hours,
-            capacity,
         })
     }
 }

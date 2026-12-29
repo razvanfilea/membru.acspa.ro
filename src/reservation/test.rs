@@ -1227,3 +1227,196 @@ mod history {
         assert!(!is_within_history_retention(date!(2026 - 07 - 01), today));
     }
 }
+
+mod tournament_day {
+    use super::*;
+    use crate::model::day_structure::DayStructure;
+
+    const DATE: Date = date!(2024 - 07 - 11);
+    const NOW: OffsetDateTime = datetime!(2024-07-10 10:00:00 +00:00:00);
+
+    /// Sets, moves or removes (`None`) the tournament, given as start hour, start minute and duration
+    async fn set_tournament(
+        pool: &SqlitePool,
+        location: &Location,
+        tournament: Option<(i64, Option<i64>, i64)>,
+    ) -> sqlx::Result<()> {
+        let mut tx = pool.begin().await?;
+        let old = DayStructure::fetch_or_default(tx.as_mut(), DATE, location).await?;
+
+        query!("delete from alternative_days where date = $1", DATE)
+            .execute(tx.as_mut())
+            .await?;
+        if let Some((hour, minute, duration)) = tournament {
+            query!(
+                "insert into alternative_days (date, type, slots_start_hour, slots_start_minute, slot_duration,
+                    slots_per_day, slot_capacity, consumes_reservation)
+                 values ($1, 'turneu', $2, $3, $4, 1, 2, false)",
+                DATE,
+                hour,
+                minute,
+                duration
+            )
+            .execute(tx.as_mut())
+            .await?;
+        }
+
+        let new = DayStructure::fetch_or_default(tx.as_mut(), DATE, location).await?;
+        reschedule_day(&mut tx, location, DATE, &old, &new).await?;
+        tx.commit().await
+    }
+
+    async fn book(
+        pool: &SqlitePool,
+        location: &Location,
+        user: &User,
+        hour: u8,
+    ) -> ReservationResult {
+        create_reservation(pool, location, NOW, user, DATE, hour, None).await
+    }
+
+    /// (user, hour, in waiting) of every reservation
+    async fn reservations(pool: &SqlitePool) -> sqlx::Result<Vec<(i64, i64, bool)>> {
+        Ok(
+            query!("select user_id, hour, in_waiting from reservations order by hour, user_id")
+                .fetch_all(pool)
+                .await?
+                .into_iter()
+                .map(|r| (r.user_id, r.hour, r.in_waiting))
+                .collect(),
+        )
+    }
+
+    // The test location has the slots 18-20 and 20-22, with a capacity of 1
+
+    #[sqlx::test]
+    async fn each_slot_has_its_own_capacity_and_limit(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user_1, user_2, _) = setup(&pool, 1, 0).await?;
+        set_tournament(&pool, &location, Some((18, None, 2))).await?;
+        let booked = Ok(ReservationSuccess::Reservation {
+            deletes_guest: false,
+        });
+
+        // The tournament has 2 places and doesn't use the weekly limit, the other slot does
+        assert_eq!(book(&pool, &location, &user_1, 18).await, booked);
+        assert_eq!(book(&pool, &location, &user_2, 18).await, booked);
+        assert_eq!(book(&pool, &location, &user_1, 20).await, booked);
+        assert_eq!(
+            book(&pool, &location, &user_2, 20).await,
+            Ok(ReservationSuccess::InWaiting { as_guest: false })
+        );
+
+        let next_day = date!(2024 - 07 - 12);
+        assert_eq!(
+            create_reservation(&pool, &location, NOW, &user_1, next_day, 18, None).await,
+            Err(ReservationError::NoMoreReservations)
+        );
+        Ok(())
+    }
+
+    #[sqlx::test]
+    async fn reservations_follow_their_shortened_slot(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
+        book(&pool, &location, &user_1, 18).await.unwrap();
+        book(&pool, &location, &user_2, 20).await.unwrap();
+        query!(
+            "insert into restrictions (date, hour, location, message) values ($1, 18, $2, 'x')",
+            DATE,
+            location.id
+        )
+        .execute(&pool)
+        .await?;
+
+        // 15-19 leaves 19-20 of the first slot
+        set_tournament(&pool, &location, Some((15, None, 4))).await?;
+        assert_eq!(
+            reservations(&pool).await?,
+            [(1000, 19, false), (2000, 20, false)]
+        );
+        assert_eq!(
+            query_scalar!("select hour from restrictions")
+                .fetch_one(&pool)
+                .await?,
+            Some(19)
+        );
+        assert_eq!(
+            book(&pool, &location, &user_2, 18).await,
+            Err(ReservationError::InvalidHour)
+        );
+
+        // Deleting the tournament removes only its own reservations
+        book(&pool, &location, &user_2, 15).await.unwrap();
+        set_tournament(&pool, &location, None).await?;
+        assert_eq!(
+            reservations(&pool).await?,
+            [(1000, 18, false), (2000, 20, false)]
+        );
+        Ok(())
+    }
+
+    #[sqlx::test]
+    async fn covered_slots_lose_their_reservations(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
+        book(&pool, &location, &user_1, 18).await.unwrap();
+        book(&pool, &location, &user_2, 20).await.unwrap();
+
+        set_tournament(&pool, &location, Some((18, None, 2))).await?;
+        assert_eq!(reservations(&pool).await?, [(2000, 20, false)]);
+        Ok(())
+    }
+
+    #[sqlx::test]
+    async fn moving_the_tournament_can_swap_hours(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
+        set_tournament(&pool, &location, Some((18, None, 1))).await?;
+        book(&pool, &location, &user_1, 18).await.unwrap();
+        book(&pool, &location, &user_2, 19).await.unwrap();
+
+        set_tournament(&pool, &location, Some((19, None, 1))).await?;
+        assert_eq!(
+            reservations(&pool).await?,
+            [(2000, 18, false), (1000, 19, false)]
+        );
+        Ok(())
+    }
+
+    #[sqlx::test]
+    async fn joined_slots_respect_the_capacity(pool: SqlitePool) -> sqlx::Result<()> {
+        let (mut location, user_1, user_2, _) = setup(&pool, 3, 0).await?;
+        location.slot_duration = 3;
+        location.slots_per_day = 1;
+
+        set_tournament(&pool, &location, Some((19, None, 1))).await?;
+        book(&pool, &location, &user_1, 18).await.unwrap();
+        book(&pool, &location, &user_1, 20).await.unwrap();
+        book(&pool, &location, &user_2, 20).await.unwrap();
+        query!("update reservations set in_waiting = false")
+            .execute(&pool)
+            .await?;
+
+        set_tournament(&pool, &location, None).await?;
+        assert_eq!(
+            reservations(&pool).await?,
+            [(1000, 18, false), (2000, 18, true)]
+        );
+        Ok(())
+    }
+
+    #[sqlx::test]
+    async fn slot_after_the_tournament_starts_at_its_minute(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user, _, admin) = setup(&pool, 3, 0).await?;
+        set_tournament(&pool, &location, Some((16, Some(30), 2))).await?;
+        book(&pool, &location, &user, 18).await.unwrap();
+
+        let mut tx = pool.begin().await?;
+        let started = datetime!(2024-07-11 18:30:00 +00:00:00);
+        let upcoming = datetime!(2024-07-11 18:10:00 +00:00:00);
+        for (now, removed) in [(started, 0), (upcoming, 1)] {
+            assert_eq!(
+                remove_upcoming_reservations(&mut tx, &location, now, user.id, admin.id).await?,
+                removed
+            );
+        }
+        Ok(())
+    }
+}

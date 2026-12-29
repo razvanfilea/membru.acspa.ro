@@ -126,7 +126,7 @@
     </section>
     {% endif %}
 
-    {% let can_edit_day = !day.is_past_date() && day.tournament.is_none() %}
+    {% let can_edit_day = !day.is_past_date() %}
     {% if !day.is_past_date() || day.has_history() %}
     <section class="flex flex-col gap-2">
         <h4 class="font-semibold text-base-content/70">Acțiuni</h4>
@@ -164,7 +164,7 @@
 
         {% if can_edit_day %}
 
-        {% if day.holiday.is_none() %}
+        {% if day.holiday.is_none() && day.tournament.is_none() %}
         <a href="/admin/tournaments/new?date={{ day.date.to_iso() }}"
            class="action-link">
             <span class="material-symbols-outlined text-warning">trophy</span>

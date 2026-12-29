@@ -116,8 +116,9 @@ async fn hour_picker(
     #[template(path = "home/reservation_confirm_card.html")]
     struct ConfirmationPromptTemplate<'a> {
         selected_date: Date,
-        start_hour: u8,
-        end_hour: u8,
+        hour: u8,
+        start_time: String,
+        end_time: String,
         location_name: &'a str,
     }
 
@@ -148,10 +149,15 @@ async fn hour_picker(
         }
         .try_into_response()
     } else {
+        let slot = structure
+            .slot_at(query.hour)
+            .or_bail("Ora selectată nu mai este disponibilă")?;
+
         ConfirmationPromptTemplate {
             selected_date,
-            start_hour: query.hour,
-            end_hour: query.hour + structure.slot_duration as u8,
+            hour: query.hour,
+            start_time: slot.start_time(),
+            end_time: slot.end_time(),
             location_name: state.location.name.as_ref(),
         }
         .try_into_response()
@@ -182,17 +188,25 @@ async fn confirm_reservation(
         Ok(success) => {
             let _ = state.reservation_notifier.send(());
 
+            let start_time =
+                DayStructure::fetch_or_default(&state.read_pool, selected_date, &state.location)
+                    .await
+                    .ok()
+                    .and_then(|day| day.slot_at(selected_hour).cloned())
+                    .map(|slot| slot.start_time())
+                    .unwrap_or_else(|| format!("{selected_hour}:00"));
+
             match success {
                 ReservationSuccess::Reservation { .. } => format!(
-                    "Ai rezervare pe data de <b>{}</b> de la ora <b>{selected_hour}:00</b>",
+                    "Ai rezervare pe data de <b>{}</b> de la ora <b>{start_time}</b>",
                     selected_date
                 ),
                 ReservationSuccess::Guest => format!(
-                    "Ai fost înscris ca invitat pe data de <b>{}</b> de la ora <b>{selected_hour}:00</b>",
+                    "Ai fost înscris ca invitat pe data de <b>{}</b> de la ora <b>{start_time}</b>",
                     selected_date
                 ),
                 ReservationSuccess::InWaiting { as_guest } => format!(
-                    "Ești in așteptare{} pentru data de <b>{}</b> de la ora <b>{selected_hour}:00</b>",
+                    "Ești in așteptare{} pentru data de <b>{}</b> de la ora <b>{start_time}</b>",
                     if *as_guest { " ca și invitat" } else { "" },
                     selected_date
                 ),
@@ -239,8 +253,10 @@ async fn cancel_reservation(
     }
 
     let structure = DayStructure::fetch_or_default(&state.read_pool, date, &state.location).await?;
-    if !reservation::is_cancellable_at(date, query.hour, structure.slots_start_minute, local_time())
-    {
+    let start_minute = structure
+        .slot_at(query.hour)
+        .map(|slot| slot.start_minute());
+    if !reservation::is_cancellable_at(date, query.hour, start_minute, local_time()) {
         return Err(bail(
             "Rezervările începute sau trecute nu mai pot fi anulate",
         ));

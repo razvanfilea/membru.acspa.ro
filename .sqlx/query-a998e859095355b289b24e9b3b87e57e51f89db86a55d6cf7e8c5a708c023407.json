@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "delete from reservations where date = $1 and hour = $2 and location = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "a998e859095355b289b24e9b3b87e57e51f89db86a55d6cf7e8c5a708c023407"
+}

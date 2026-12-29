@@ -69,7 +69,7 @@ async fn create_restriction(
 
     if let Some(hours) = restriction.hour {
         for hour in hours {
-            if !day_structure.is_hour_valid(hour) {
+            if day_structure.slot_at(hour).is_none() {
                 continue;
             }
 
