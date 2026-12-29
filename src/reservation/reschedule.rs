@@ -1,8 +1,52 @@
-use crate::model::day_structure::DayStructure;
+use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::location::Location;
-use sqlx::{SqliteConnection, query};
+use sqlx::{SqliteConnection, query, query_scalar};
 use time::Date;
 use tracing::info;
+
+/// The slots of `old` whose reservations have no place in `new`. A tournament that only moved keeps its own.
+fn removed_slots<'a>(
+    old: &'a DayStructure,
+    new: &'a DayStructure,
+) -> impl Iterator<Item = &'a Slot> {
+    old.slots.iter().filter(|slot| {
+        if slot.is_tournament {
+            new.tournament().is_none()
+        } else {
+            !new.slots.contains(slot)
+        }
+    })
+}
+
+/// How many reservations [`reschedule_day`] would delete from each slot, without the empty slots
+pub async fn count_deleted_reservations<'a>(
+    tx: &mut SqliteConnection,
+    location: &Location,
+    date: Date,
+    old: &'a DayStructure,
+    new: &'a DayStructure,
+) -> sqlx::Result<Vec<(&'a Slot, i64)>> {
+    let mut deleted = Vec::new();
+
+    for slot in removed_slots(old, new) {
+        let hour = slot.hour();
+        let count = query_scalar!(
+            "select count(*) from reservations
+            where date = $1 and hour = $2 and location = $3 and cancelled = false",
+            date,
+            hour,
+            location.id
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+
+        if count > 0 {
+            deleted.push((slot, count));
+        }
+    }
+
+    Ok(deleted)
+}
 
 /// Updates the reservations and the hour restrictions of a day after its tournament changed.
 /// The tournament's move along with it, and the ones in slots that no longer exist are deleted.
@@ -13,27 +57,15 @@ pub async fn reschedule_day(
     old: &DayStructure,
     new: &DayStructure,
 ) -> sqlx::Result<()> {
-    let new_tournament = new.slots.iter().find(|slot| slot.is_tournament);
-    let mut tournament_move = None;
-
-    for slot in &old.slots {
-        let hour = slot.hour();
-        if !slot.is_tournament {
-            if !new.slots.contains(slot) {
-                delete_hour(tx, location, date, hour).await?;
-            }
-        } else if let Some(target) = new_tournament {
-            tournament_move = Some((hour, target.hour()));
-        } else {
-            delete_hour(tx, location, date, hour).await?;
-        }
+    for slot in removed_slots(old, new) {
+        delete_hour(tx, location, date, slot.hour()).await?;
     }
 
     // Last, after the slots it now overlaps were cleared
-    if let Some((from, to)) = tournament_move
-        && from != to
+    if let (Some(from), Some(to)) = (old.tournament(), new.tournament())
+        && from.hour() != to.hour()
     {
-        move_hour(tx, location, date, from, to).await?;
+        move_hour(tx, location, date, from.hour(), to.hour()).await?;
     }
 
     Ok(())

@@ -1327,9 +1327,21 @@ mod tournament_day {
         .execute(&pool)
         .await?;
 
+        let regular = DayStructure::fetch_or_default(&pool, DATE, &location).await?;
+
         // 15-19 overlaps only a part of 18-20
         set_tournament(&pool, &location, Some((15, None, 4))).await?;
         assert_eq!(reservations(&pool).await?, [(2000, 20, false)]);
+
+        // Going from the regular day to a tournament over 20-22 would delete the one left
+        let mut covered = regular.clone();
+        covered.slots.retain(|slot| slot.hour() != 20);
+        let mut conn = pool.acquire().await?;
+        assert_eq!(
+            count_deleted_reservations(&mut conn, &location, DATE, &regular, &covered).await?,
+            [(&regular.slots[1], 1)]
+        );
+        drop(conn);
         assert_eq!(
             query_scalar!("select count(*) from restrictions")
                 .fetch_one(&pool)

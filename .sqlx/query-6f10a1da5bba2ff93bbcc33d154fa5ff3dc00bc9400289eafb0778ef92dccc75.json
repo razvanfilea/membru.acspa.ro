@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "select count(*) from reservations\n            where date = $1 and hour = $2 and location = $3 and cancelled = false",
+  "describe": {
+    "columns": [
+      {
+        "name": "count(*)",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6f10a1da5bba2ff93bbcc33d154fa5ff3dc00bc9400289eafb0778ef92dccc75"
+}

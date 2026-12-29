@@ -79,14 +79,15 @@
         </p>
 
         {% if let Some(val) = current %}
-        <button class="btn btn-primary mt-2" hx-post="/admin/tournaments/edit/{{ val.date }}">
+        <button class="btn btn-primary mt-2" hx-post="/admin/tournaments/edit/{{ val.date }}" hx-target="#confirm_deletions" hx-swap="innerHTML">
             Actualizează
         </button>
         {% else %}
-        <button class="btn btn-primary mt-2" hx-post="/admin/tournaments/new">
+        <button class="btn btn-primary mt-2" hx-post="/admin/tournaments/new" hx-target="#confirm_deletions" hx-swap="innerHTML">
             Creează turneul
         </button>
         {% endif %}
+        <div id="confirm_deletions" class="hidden"></div>
     </fieldset>
 </form>
 </main>

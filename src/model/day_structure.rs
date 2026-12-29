@@ -87,6 +87,10 @@ impl DayStructure {
         self.slots.iter().map(Slot::hour)
     }
 
+    pub fn tournament(&self) -> Option<&Slot> {
+        self.slots.iter().find(|slot| slot.is_tournament)
+    }
+
     pub fn slot_at(&self, hour: u8) -> Option<&Slot> {
         self.slots.iter().find(|slot| slot.hour() == hour)
     }

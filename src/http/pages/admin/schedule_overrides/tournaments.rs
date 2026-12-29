@@ -3,21 +3,23 @@ use crate::http::error::{HttpError, HttpResult, OrBail, bail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
     AlternativeDay, AlternativeDayType, NewAlternativeDay, add_alternative_day,
-    delete_alternative_day, get_alternative_day, get_alternative_days, update_reservations,
+    delete_alternative_day, get_alternative_day, get_alternative_days,
 };
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::DayStructure;
 use crate::model::user::User;
+use crate::reservation::{count_deleted_reservations, reschedule_day};
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
 use axum::extract::{Path, State};
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Form, Router};
+use itertools::Itertools;
 use serde::Deserialize;
-use sqlx::{Error, SqliteExecutor, SqlitePool, query};
+use sqlx::{Error, SqliteConnection, SqliteExecutor, SqlitePool, query};
 use time::Date;
 use tracing::info;
 
@@ -87,6 +89,55 @@ async fn new_tournament_page(auth_session: AuthSession) -> HttpResult {
     .try_into_response()
 }
 
+/// Updates the reservations after the tournament was changed inside `tx`.
+/// If that deletes a different number of them than was confirmed, it returns a confirmation prompt
+/// instead, and the caller must drop the transaction.
+async fn apply_to_reservations(
+    tx: &mut SqliteConnection,
+    state: &AppState,
+    date: Date,
+    old: &DayStructure,
+    confirmed_deletions: Option<i64>,
+    url: &str,
+) -> HttpResult<Option<Response>> {
+    #[derive(Template)]
+    #[template(path = "admin/tournaments/confirm_deletions.html")]
+    struct ConfirmDeletionsTemplate<'a> {
+        message: String,
+        total: i64,
+        url: &'a str,
+    }
+
+    let new = DayStructure::fetch_or_default(&mut *tx, date, &state.location).await?;
+    let deleted = count_deleted_reservations(&mut *tx, &state.location, date, old, &new).await?;
+    let total = deleted.iter().map(|(_, count)| count).sum();
+
+    if total != 0 && confirmed_deletions != Some(total) {
+        let message = deleted
+            .iter()
+            .map(|(slot, count)| {
+                let noun = match count {
+                    1 => "rezervare",
+                    2..20 => "rezervări",
+                    _ => "de rezervări",
+                };
+                format!("{count} {noun} de la ora {}", slot.start_time())
+            })
+            .join(", ");
+
+        return ConfirmDeletionsTemplate {
+            message,
+            total,
+            url,
+        }
+        .try_into_response()
+        .map(Some);
+    }
+
+    reschedule_day(tx, &state.location, date, old, &new).await?;
+    Ok(None)
+}
+
 #[derive(Deserialize)]
 struct NewTournament {
     date: IsoDate,
@@ -97,6 +148,7 @@ struct NewTournament {
     duration: u8,
     capacity: Option<String>,
     consumes_reservation: Option<String>,
+    confirmed_deletions: Option<i64>,
 }
 
 async fn create_tournament(
@@ -124,7 +176,25 @@ async fn create_tournament(
         consumes_reservation: tournament.consumes_reservation == Some("on".to_string()),
     };
 
-    add_alternative_day(&state, day, AlternativeDayType::Tournament).await?;
+    let mut tx = state.write_pool.begin().await?;
+    let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
+
+    add_alternative_day(&mut tx, day, AlternativeDayType::Tournament).await?;
+
+    if let Some(confirmation) = apply_to_reservations(
+        &mut tx,
+        &state,
+        date,
+        &old_structure,
+        tournament.confirmed_deletions,
+        "/admin/tournaments/new",
+    )
+    .await?
+    {
+        return Ok(confirmation);
+    }
+
+    tx.commit().await?;
 
     info!(
         "Added tournament with date: {} and description {}",
@@ -163,6 +233,7 @@ struct UpdatedTournament {
     duration: u8,
     capacity: Option<String>,
     consumes_reservation: Option<String>,
+    confirmed_deletions: Option<i64>,
 }
 
 async fn update_tournament(
@@ -207,18 +278,22 @@ async fn update_tournament(
     .execute(&mut *tx)
     .await?;
 
-    info!("Tournament at date {date} was updated: {updated:?}");
-
-    update_reservations(
+    if let Some(confirmation) = apply_to_reservations(
         &mut tx,
         &state,
         date,
-        AlternativeDayType::Tournament,
         &old_structure,
+        updated.confirmed_deletions,
+        &format!("/admin/tournaments/edit/{}", date.to_iso()),
     )
-    .await?;
+    .await?
+    {
+        return Ok(confirmation);
+    }
 
     tx.commit().await?;
+
+    info!("Tournament at date {date} was updated: {updated:?}");
 
     let _ = state.reservation_notifier.send(());
     Ok(hx_redirect("/admin/tournaments"))

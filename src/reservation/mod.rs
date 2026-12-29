@@ -8,7 +8,7 @@ mod test;
 use crate::model::location::Location;
 use crate::model::user::User;
 pub use crate::reservation::check::*;
-pub use reschedule::reschedule_day;
+pub use reschedule::{count_deleted_reservations, reschedule_day};
 pub use result::*;
 use sqlx::{SqliteExecutor, SqlitePool, query, query_as};
 use time::{Date, Duration, OffsetDateTime};

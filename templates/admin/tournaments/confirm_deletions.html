@@ -1,0 +1,10 @@
+{# Asks for confirmation as soon as it is loaded, then sends the form again #}
+<button type="button" hidden
+        hx-trigger="load"
+        hx-confirm="Vor fi șterse: {{ message }}. Continui?"
+        hx-post="{{ url }}"
+        hx-include="closest form"
+        hx-vals='{"confirmed_deletions": {{ total }}}'
+        hx-target="#confirm_deletions"
+        hx-swap="innerHTML">
+</button>

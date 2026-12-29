@@ -6,6 +6,7 @@ use crate::http::pages::admin::schedule_overrides::{
     delete_alternative_day, get_alternative_day,
 };
 use crate::model::day_structure::HOLIDAY_SCHEDULE;
+use crate::model::user_reservation::UserReservation;
 use crate::utils::date_formats::IsoDate;
 use crate::utils::local_date;
 use axum::extract::{Path, State};
@@ -56,7 +57,10 @@ async fn create_holiday(
         consumes_reservation: true,
     };
 
-    add_alternative_day(&state, day, AlternativeDayType::Holiday).await?;
+    let mut tx = state.write_pool.begin().await?;
+    add_alternative_day(&mut tx, day, AlternativeDayType::Holiday).await?;
+    UserReservation::delete_on_day(tx.as_mut(), date, None).await?;
+    tx.commit().await?;
 
     info!(
         "Added free day with date: {} and description {}",
