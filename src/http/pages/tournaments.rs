@@ -57,7 +57,8 @@ impl TournamentDay {
     }
 }
 
-/// Teams are signed up as "TEAM - Player @ Player", with the separators in any order
+/// Teams are signed up as "TEAM - Player @ Player", with the separators in any order, or only as
+/// "Player @ Player"
 struct Name {
     main: String,
     detail: Option<String>,
@@ -86,7 +87,7 @@ impl Name {
             };
         }
         Self {
-            main: full.to_string(),
+            main: full.replace(SEPARATORS[0], " / "),
             detail: None,
         }
     }
@@ -150,6 +151,7 @@ mod tests {
         let team = ("DR. SPIN".to_string(), Some("Negrean · Decean".to_string()));
         assert_eq!(name("DR. SPIN - Negrean @ Decean"), team);
         assert_eq!(name("DR. SPIN @ Negrean - Decean"), team);
+        assert_eq!(name("Pop @ Rus"), ("Pop / Rus".to_string(), None));
         assert_eq!(name("Pop - Ion"), ("Pop - Ion".to_string(), None));
         assert_eq!(name("Ana-Maria Pop"), ("Ana-Maria Pop".to_string(), None));
     }

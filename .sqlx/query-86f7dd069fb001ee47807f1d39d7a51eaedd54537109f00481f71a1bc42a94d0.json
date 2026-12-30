@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "delete from amatur_players",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "86f7dd069fb001ee47807f1d39d7a51eaedd54537109f00481f71a1bc42a94d0"
+}

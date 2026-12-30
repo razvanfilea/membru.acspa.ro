@@ -17,6 +17,7 @@ pub enum ReservationError {
     InvalidHour,
     PastDate,
     BookingWindowClosed,
+    TeamsOnly,
 }
 
 pub type ReservationResult<T = ReservationSuccess> = Result<T, ReservationError>;
@@ -55,6 +56,9 @@ impl Display for ReservationError {
             }
             ReservationError::BookingWindowClosed => {
                 write!(f, "Rezervările se fac cu cel putin o oră înainte")
+            }
+            ReservationError::TeamsOnly => {
+                write!(f, "La acest turneu echipele sunt înscrise de organizatori")
             }
         }
     }

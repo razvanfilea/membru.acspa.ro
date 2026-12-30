@@ -5,7 +5,9 @@ use crate::http::response::hx_notify;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::DayStructure;
 use crate::model::user::User;
+use crate::mp::Directory;
 use crate::reservation::{self, ReservationSuccess};
+use crate::tournament::Team;
 use crate::utils::date_formats::{self, DateFormatExt, IsoDate};
 use crate::utils::{local_date, local_time};
 use askama::Template;
@@ -22,6 +24,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(guests_page))
         .route("/", put(create_guest))
+        .route("/team", put(create_team))
         .route("/list", get(guests_list))
         .route("/{rowid}", delete(delete_guest))
         .route("/select_hour", post(select_hour))
@@ -32,6 +35,7 @@ const GUESTS_CHANGED_EVENT: &str = "guests-changed";
 
 const MIN_GUEST_NAME_LEN: usize = 3;
 const MAX_GUEST_NAME_LEN: usize = 60;
+const MAX_TEAM_LEN: usize = 100;
 
 pub(super) struct GuestDto {
     pub(super) rowid: i64,
@@ -145,8 +149,6 @@ async fn create_guest(
     Form(guest): Form<NewGuestForm>,
 ) -> HttpResult {
     let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
-    let date = *guest.date;
-    let hour = guest.hour;
     let name = guest.name.trim();
 
     let name_len = name.chars().count();
@@ -156,19 +158,79 @@ async fn create_guest(
         )));
     }
 
+    let is_special = guest.special.is_some();
+    let in_waiting = add_guest(&state, &user, name, *guest.date, guest.hour, is_special).await?;
+    guests_changed(if in_waiting {
+        "Ora este plină, invitatul este în așteptare"
+    } else {
+        "Invitatul a fost adăugat"
+    })
+}
+
+#[derive(Deserialize)]
+struct NewTeamForm {
+    player_1: String,
+    player_2: String,
+    team_name: String,
+    date: IsoDate,
+    hour: u8,
+}
+
+/// A doubles team takes a single place, like a guest
+async fn create_team(
+    State(state): State<AppState>,
+    auth_session: AuthSession,
+    Form(form): Form<NewTeamForm>,
+) -> HttpResult {
+    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
+    let team = Team::new(&form.team_name, [&form.player_1, &form.player_2]);
+    let mut conn = state.read_pool.acquire().await?;
+    let directory = Directory::fetch(&mut conn).await?;
+    drop(conn);
+    let (team, _) = directory.resolve(&team).map_err(bail)?;
+    let name = team.to_string();
+    if name.chars().count() > MAX_TEAM_LEN {
+        return Err(bail(format!(
+            "Numele echipei și ale jucătorilor pot avea împreună cel mult {MAX_TEAM_LEN} caractere"
+        )));
+    }
+
+    let structure =
+        DayStructure::fetch_or_default(&state.read_pool, *form.date, &state.location).await?;
+    if !structure.is_for_teams(form.hour) {
+        return Err(bail("La această oră nu se pot înscrie echipe"));
+    }
+
+    let in_waiting = add_guest(&state, &user, &name, *form.date, form.hour, false).await?;
+    guests_changed(if in_waiting {
+        "Turneul este plin, echipa este în așteptare"
+    } else {
+        "Echipa a fost adăugată"
+    })
+}
+
+/// Returns whether the guest is on the waiting list
+async fn add_guest(
+    state: &AppState,
+    user: &User,
+    name: &str,
+    date: Date,
+    hour: u8,
+    is_special: bool,
+) -> HttpResult<bool> {
     if !is_guest_editable_at(date, local_time()) {
         return Err(bail("Nu se pot adăuga invitați în zilele trecute"));
     }
 
     let referral = reservation::Referral {
-        is_special: guest.special.is_some(),
+        is_special,
         created_for: name,
     };
     let success = reservation::create_reservation(
         &state.write_pool,
         &state.location,
         local_time(),
-        &user,
+        user,
         date,
         hour,
         Some(referral),
@@ -179,10 +241,7 @@ async fn create_guest(
     info!("Add guest with date: {date}, hour: {hour}: {referral:?}");
     let _ = state.reservation_notifier.send(());
 
-    guests_changed(match success {
-        ReservationSuccess::InWaiting { .. } => "Ora este plină, invitatul este în așteptare",
-        _ => "Invitatul a fost adăugat",
-    })
+    Ok(matches!(success, ReservationSuccess::InWaiting { .. }))
 }
 
 #[derive(Deserialize)]

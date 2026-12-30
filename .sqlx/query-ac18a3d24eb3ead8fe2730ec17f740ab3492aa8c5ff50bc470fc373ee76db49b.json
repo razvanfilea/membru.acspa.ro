@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "insert into amatur_players (id, name, town, county, mp) values ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "ac18a3d24eb3ead8fe2730ec17f740ab3492aa8c5ff50bc470fc373ee76db49b"
+}

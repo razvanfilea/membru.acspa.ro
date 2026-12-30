@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select type as kind, slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description, slot_capacity\n             from alternative_days where date = $1",
+  "query": "select type as kind, slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description,\n                slot_capacity, tournament_format as \"format: TournamentFormat\"\n             from alternative_days where date = $1",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,17 @@
             "name": "slot_capacity"
           }
         }
+      },
+      {
+        "name": "format: TournamentFormat",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alternative_days",
+            "name": "tournament_format"
+          }
+        }
       }
     ],
     "parameters": {
@@ -91,8 +102,9 @@
       false,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "0de9a1bd25454bea9a303be78fe9e8a7ee6056ce24e6f1b01c5f1137e18b3b31"
+  "hash": "2952bbc47312e200c31e04c324e03897c34ea425e909c5c983d92c141384aebd"
 }

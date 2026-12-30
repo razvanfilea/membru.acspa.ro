@@ -33,6 +33,7 @@ pub struct UserDetails {
     pub birthday: Date,
     pub received_gift: Option<Date>,
     pub monthly_fee: Option<i64>,
+    pub manual_mp: Option<f64>,
 }
 
 impl Default for UserDetails {
@@ -52,6 +53,7 @@ impl Default for UserDetails {
             birthday: Date::MIN,
             received_gift: None,
             monthly_fee: None,
+            manual_mp: None,
         }
     }
 }

@@ -2,88 +2,99 @@
 
 {% block page_title %}{% if current.is_none() %}Adaugă turneu{% else %}Editează turneul{% endif %}{% endblock %}
 
+{% macro format_card(value, icon, title, text, selected) %}
+<label class="card flex-row items-center gap-3 px-3 py-2 bg-base-100 transition-colors hover:bg-base-300
+              has-checked:bg-primary has-checked:text-primary-content has-checked:not-has-focus-visible:outline-transparent">
+    <input type="radio" name="format" value="{{ value }}" class="absolute" autocomplete="off" {% if selected %}checked{% endif %}>
+    <span class="material-symbols-outlined text-2xl">{{ icon }}</span>
+    <span class="min-w-0"><span class="block font-semibold">{{ title }}</span>
+        <span class="block text-xs opacity-75">{{ text }}</span></span>
+</label>
+{% endmacro %}
+
 {% block content %}
 
 <main class="page-shell max-w-2xl">
-<form class="surface-card">
-    <fieldset class="fieldset gap-6 p-4 md:p-6">
-        {% if let Some(val) = current %}
-        <label class="floating-label">
-            <span>Data</span>
-            <input type="date" class="input input-lg w-full" required placeholder="Descriere"
-                   value="{{ val.date }}" autocomplete="off" disabled/>
-        </label>
-        {% else %}
-        <label class="floating-label">
-            <span>Data</span>
-            <input name="date" type="date" class="input input-lg w-full" required placeholder="Descriere"
-                   min='{{ current_date.to_iso() }}'/>
-        </label>
-        {% endif %}
+<form class="surface-card group/form">
+    <fieldset class="fieldset gap-4 p-3 sm:p-4">
+        <div class="grid grid-cols-4 gap-x-2 gap-y-4 pt-1">
+            <label class="floating-label col-span-4">
+                <span>Descriere</span>
+                <input name="description" type="text" class="input w-full" autocomplete="off" placeholder="Descriere"
+                       {% if let Some(val)=current %} value="{{ val.description }}" {% endif %}/>
+            </label>
 
-        <label class="floating-label">
-            <span>Descriere</span>
-            <input name="description" type="text" class="input input-lg w-full" autocomplete="off"
-                   placeholder="Descriere" {% if let Some(val)=current %} value="{{ val.description }}" {% endif %}/>
-        </label>
+            <label class="floating-label col-span-2">
+                <span class="whitespace-nowrap">Data<span id="weekday"></span></span>
+                {% if let Some(val) = current %}
+                <input id="date" type="date" class="input w-full" value="{{ val.date }}" autocomplete="off" disabled/>
+                {% else %}
+                <input id="date" name="date" type="date" class="input w-full" required min="{{ current_date.to_iso() }}"/>
+                {% endif %}
+            </label>
 
-        <div class="flex flex-row gap-4">
-            <label class="floating-label grow">
-                <span>Ora de început</span>
-                <input name="start_hour" type="number" min="1" max="22" class="input input-lg w-full"
-                       placeholder="Ora de început" autocomplete="off" required
+            <label class="floating-label">
+                <span>Ora</span>
+                <input id="start_hour" name="start_hour" type="number" inputmode="numeric" min="1" max="22"
+                       class="input w-full" placeholder="Ora" autocomplete="off" required
                        {% if let Some(val)=current %} value="{{ val.start_hour }}" {% endif %}/>
             </label>
 
-            <label class="floating-label grow">
+            <label class="floating-label">
                 <span>Minut</span>
-                <input name="start_minute" type="number" min="0" max="59" class="input input-lg w-full"
-                       placeholder="Minut" autocomplete="off"
+                <input id="start_minute" name="start_minute" type="number" inputmode="numeric" min="0" max="59"
+                       class="input w-full" placeholder="Minut" autocomplete="off" required
                        {% if let Some(val)=current %}
-                       value="{{ val.start_minute.unwrap_or_default() }}"
+                       value="{{ format!("{:02}", val.start_minute.unwrap_or_default()) }}"
                        {% else %}
-                       value="0"
+                       value="00"
+                       {% endif %}/>
+            </label>
+
+            <label class="floating-label col-span-2">
+                <span class="whitespace-nowrap">Durata<span id="end_time"></span></span>
+                <input id="duration" name="duration" type="number" inputmode="numeric" min="1" max="8"
+                       class="input w-full" placeholder="Durata (în ore)" autocomplete="off" required
+                       {% if let Some(val)=current %} value="{{ val.duration }}" {% endif %}/>
+            </label>
+
+            <label class="floating-label col-span-2">
+                <span><span class="group-has-[[value=teams]:checked]/form:hidden">Locuri</span><span
+                        class="hidden group-has-[[value=teams]:checked]/form:inline">Echipe</span></span>
+                <input id="capacity" name="capacity" type="number" inputmode="numeric" min="1" max="30"
+                       class="input w-full" placeholder="Capacitate" autocomplete="off"
+                       {% if let Some(val)=current %}
+                       {% if let Some(capacity)=val.slot_capacity %} value="{{ capacity }}" {% endif %}
+                       {% else %}
+                       value="14"
                        {% endif %}/>
             </label>
         </div>
 
-        <label class="floating-label">
-            <span>Durata (în ore)</span>
-            <input id="duration" name="duration" type="number" min="1" max="8"
-                   class="input input-lg w-full"
-                   placeholder="Durata turneului în ore" autocomplete="off" required
-                   {% if let Some(val)=current %} value="{{ val.duration }}" {% endif %}/>
-        </label>
+        <div class="flex flex-col gap-2 text-sm" role="radiogroup" aria-label="Cum se joacă">
+            {{ format_card("singles", "person", "Simplu", "Fiecare se înscrie și joacă singur", format == TournamentFormat::Singles) }}
+            {{ format_card("teams", "group", "Dublu, echipe formate", "Organizatorii înscriu echipele", format == TournamentFormat::Teams) }}
+            {{ format_card("drawn_teams", "casino", "Dublu, tragere la sorți", "Fiecare se înscrie singur, apoi se trag echipele", format == TournamentFormat::DrawnTeams) }}
+        </div>
 
-        <label class="floating-label">
-            <span>Capacitate</span>
-            <input name="capacity" type="number" min="1" max="30" class="input input-lg w-full"
-                   placeholder="Capacitate" autocomplete="off"
-                   {% if let Some(val)=current %}
-                   {% if let Some(capacity)=val.slot_capacity %} value="{{ capacity }}" {% endif %}
-                   {% else %}
-                   value="14"
-                   {% endif %}/>
-        </label>
-
-        <label class="label">
-            <input name="consumes_reservation" type="checkbox" class="toggle toggle-primary"
+        <label class="label text-sm whitespace-normal justify-between group-has-[[value=teams]:checked]/form:hidden">
+            Consumă o rezervare din limita săptămânală
+            <input name="consumes_reservation" type="checkbox" class="toggle toggle-primary shrink-0"
                    autocomplete="off"
                    {% if let Some(val)=current %}{% if val.consumes_reservation %} checked{% endif %}{% endif %}/>
-            Consumă o rezervare din limita săptămânală
         </label>
 
-        <p class="text-sm text-base-content/60">
+        <p class="text-xs text-base-content/60">
             Intervalele care se suprapun, chiar și parțial, cu turneul sunt șterse, împreună cu rezervările lor.
             Celelalte rămân disponibile.
         </p>
 
         {% if let Some(val) = current %}
-        <button class="btn btn-primary mt-2" hx-post="/admin/tournaments/edit/{{ val.date }}" hx-target="#confirm_deletions" hx-swap="innerHTML">
+        <button class="btn btn-primary" hx-post="/admin/tournaments/edit/{{ val.date }}" hx-target="#confirm_deletions" hx-swap="innerHTML">
             Actualizează
         </button>
         {% else %}
-        <button class="btn btn-primary mt-2" hx-post="/admin/tournaments/new" hx-target="#confirm_deletions" hx-swap="innerHTML">
+        <button class="btn btn-primary" hx-post="/admin/tournaments/new" hx-target="#confirm_deletions" hx-swap="innerHTML">
             Creează turneul
         </button>
         {% endif %}
@@ -93,6 +104,35 @@
 </main>
 <script>
     document.addEventListener("DOMContentLoaded", function () {
+        const field = id => document.getElementById(id);
+
+        function updateHints() {
+            const date = field('date').valueAsDate;
+            field('weekday').textContent = date
+                ? ' · ' + date.toLocaleDateString('ro-RO', {weekday: 'long', timeZone: 'UTC'}) : '';
+
+            const start = field('start_hour').valueAsNumber, duration = field('duration').valueAsNumber;
+            const minute = String(field('start_minute').valueAsNumber || 0).padStart(2, '0');
+            field('end_time').textContent = start && duration
+                ? ` · până la ${(start + duration) % 24}:${minute}` : '';
+        }
+
+        field('date').form.addEventListener('input', updateHints);
+        field('start_minute').addEventListener('change', event => {
+            event.target.value = event.target.value.padStart(2, '0');
+        });
+
+        {% if current.is_none() %}
+        const description = document.querySelector('input[name="description"]');
+        const formats = description.form.elements.format;
+        let chosen = false;
+        formats.forEach(format => format.addEventListener('change', () => chosen = true));
+        description.addEventListener('input', () => {
+            if (chosen) return;
+            const text = description.value;
+            formats.value = !/dublu/i.test(text) ? 'singles' : /sor[tțţ]i/i.test(text) ? 'drawn_teams' : 'teams';
+        });
+        {% endif %}
         const urlParams = new URLSearchParams(window.location.search);
 
         if (urlParams.get('date')) {
@@ -118,6 +158,8 @@
             document.querySelector('input[name="start_hour"]').value = "18";
             document.querySelector('input[name="duration"]').value = "4";
         }
+
+        updateHints();
     });
 </script>
 {% endblock content %}

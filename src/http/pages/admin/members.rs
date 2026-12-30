@@ -18,6 +18,7 @@ use crate::model::payment::{PaymentBreak, PaymentWithAllocations};
 use crate::model::role::UserRole;
 use crate::model::user::{User, UserDetails};
 use crate::model::user_reservation::GroupedUserReservations;
+use crate::mp::{Mp, MpRanking};
 use crate::reservation::remove_upcoming_reservations;
 use crate::utils::date_formats::DateFormatExt;
 use crate::utils::dates::{MonthIter, YearMonth};
@@ -54,19 +55,32 @@ pub fn router() -> Router<AppState> {
         .route("/gifts", delete(clear_gift_dates))
 }
 
+type MemberWithMp = (UserDetails, Option<Mp>);
+
+async fn with_mp(pool: &SqlitePool, members: Vec<UserDetails>) -> sqlx::Result<Vec<MemberWithMp>> {
+    let ranking = MpRanking::fetch(pool).await?;
+    Ok(members
+        .into_iter()
+        .map(|member| {
+            let mp = ranking.find_member(&member);
+            (member, mp)
+        })
+        .collect())
+}
+
 async fn members_page(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
     #[derive(Template)]
     #[template(path = "admin/members/list_page.html")]
     struct MembersTemplate {
         user: User,
-        members: Vec<UserDetails>,
+        members: Vec<MemberWithMp>,
     }
 
     let members = UserDetails::fetch_all(&state.read_pool).await?;
 
     MembersTemplate {
         user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
-        members,
+        members: with_mp(&state.read_pool, members).await?,
     }
     .try_into_response()
 }
@@ -103,7 +117,7 @@ async fn search_members(
     #[derive(Template)]
     #[template(path = "admin/members/list_page.html", block = "list")]
     struct MembersListTemplate {
-        members: Vec<UserDetails>,
+        members: Vec<MemberWithMp>,
     }
 
     let query = format!("%{}%", search_query.search);
@@ -124,7 +138,10 @@ async fn search_members(
     .fetch_all(&state.read_pool)
     .await?;
 
-    MembersListTemplate { members }.try_into_response()
+    MembersListTemplate {
+        members: with_mp(&state.read_pool, members).await?,
+    }
+    .try_into_response()
 }
 
 #[derive(Template)]
@@ -148,6 +165,7 @@ struct MemberFormValues {
     birthday: String,
     member_since: String,
     received_gift: String,
+    manual_mp: String,
     has_key: bool,
 }
 
@@ -166,6 +184,7 @@ impl From<UserDetails> for MemberFormValues {
                 .received_gift
                 .map(|date| date.to_iso())
                 .unwrap_or_default(),
+            manual_mp: user.manual_mp.map(|mp| mp.to_string()).unwrap_or_default(),
             has_key: user.has_key,
         }
     }
@@ -183,6 +202,7 @@ struct MemberForm {
     birthday: String,
     member_since: String,
     received_gift: Option<String>,
+    manual_mp: Option<String>,
     /// Only sent when creating a member
     password: Option<String>,
 }
@@ -198,6 +218,7 @@ struct ValidatedMember {
     birthday: Date,
     member_since: Date,
     received_gift: Option<Date>,
+    manual_mp: Option<f64>,
 }
 
 impl MemberForm {
@@ -282,6 +303,16 @@ impl MemberForm {
             ));
         }
 
+        let manual_mp = non_empty(self.manual_mp)
+            .map(|mp| {
+                mp.replace(',', ".")
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|mp| (0.0..=100.0).contains(mp))
+                    .or_bail("MP-ul trebuie să fie un număr între 0 și 100")
+            })
+            .transpose()?;
+
         let role_id = UserRole::fetch_id_by_name(pool, self.role.as_str())
             .await?
             .or_bail("Rolul selectat nu există")?;
@@ -297,6 +328,7 @@ impl MemberForm {
             birthday,
             member_since,
             received_gift,
+            manual_mp,
         })
     }
 }
@@ -330,8 +362,8 @@ async fn create_new_member(
     let password_hash = generate_hash_from_password(password);
 
     let new_member_id = query_scalar!(
-        "insert into users (email, name, nickname, phone_number, emergency_contact_phone_number, role_id, has_key, birthday, member_since, received_gift, password_hash)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id as \"id!\"",
+        "insert into users (email, name, nickname, phone_number, emergency_contact_phone_number, role_id, has_key, birthday, member_since, received_gift, password_hash, manual_mp)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id as \"id!\"",
         member.email,
         member.name,
         member.nickname,
@@ -343,6 +375,7 @@ async fn create_new_member(
         member.member_since,
         member.received_gift,
         password_hash,
+        member.manual_mp,
     )
         .fetch_one(&state.write_pool)
         .await?;
@@ -360,6 +393,7 @@ async fn view_member_page(
     struct ViewMemberTemplate {
         user: User,
         member: UserDetails,
+        mp: Option<Mp>,
         current_date: Date,
         reservations: Vec<GroupedUserReservations>,
         allow_reservation_cancellation: bool,
@@ -385,6 +419,9 @@ async fn view_member_page(
         )
         .await?,
         current_date,
+        mp: MpRanking::fetch(&state.read_pool)
+            .await?
+            .find_member(&member),
         member,
         allow_reservation_cancellation: false,
         breaks,
@@ -418,7 +455,7 @@ async fn update_member(
     let member = form.validate(&state.read_pool, Some(member_id)).await?;
 
     let updated = query!(
-        "update users set email = $2, name = $3, role_id = $4, has_key = $5, birthday = $6, member_since = $7, received_gift = $8, nickname = $9, phone_number = $10, emergency_contact_phone_number = $11
+        "update users set email = $2, name = $3, role_id = $4, has_key = $5, birthday = $6, member_since = $7, received_gift = $8, nickname = $9, phone_number = $10, emergency_contact_phone_number = $11, manual_mp = $12
          where id = $1 and is_deleted = false",
         member_id,
         member.email,
@@ -430,7 +467,8 @@ async fn update_member(
         member.received_gift,
         member.nickname,
         member.phone_number,
-        member.emergency_contact_phone_number
+        member.emergency_contact_phone_number,
+        member.manual_mp
     )
         .execute(&state.write_pool)
         .await?;

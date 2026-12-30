@@ -11,6 +11,7 @@ use crate::http::{AppState, http_server, periodic_cleanup};
 mod db;
 mod http;
 mod model;
+mod mp;
 mod reservation;
 mod tournament;
 mod utils;
@@ -42,6 +43,7 @@ async fn main() -> std::io::Result<()> {
     let app_state = AppState::new(read_pool, write_pool).await;
 
     task::spawn(periodic_cleanup(app_state.clone()));
+    task::spawn(mp::keep_updated(app_state.write_pool.clone()));
 
     http_server(app_state, session_store).await;
 

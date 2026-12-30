@@ -4,6 +4,7 @@ use crate::model::role::UserRole;
 use crate::model::user::User;
 use crate::model::user_reservation::ReservationsCount;
 use crate::reservation::{Referral, ReservationError, ReservationResult, ReservationSuccess};
+use crate::tournament::Team;
 use sqlx::{SqliteConnection, query_scalar};
 use time::{Date, OffsetDateTime};
 
@@ -97,6 +98,11 @@ pub async fn is_reservation_possible(
         .ok_or(ReservationError::InvalidHour)?;
 
     check_parameters_validity(now, user, selected_date, selected_hour)?;
+
+    let is_team = referral.is_some_and(|r| Team::parse(r.created_for).is_some());
+    if day_structure.is_for_teams(selected_hour) && !is_team {
+        return Err(ReservationError::TeamsOnly);
+    }
 
     check_reservation_already_exists(
         &mut *tx,

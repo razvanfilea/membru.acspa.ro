@@ -1,6 +1,7 @@
 use crate::http::AppState;
 use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::restriction::Restriction;
+use crate::tournament::TournamentFormat;
 use crate::utils::CssColor;
 use itertools::{Either, Itertools};
 use sqlx::{query, query_as};
@@ -32,10 +33,19 @@ pub struct ReservationsSlot {
 
 pub struct ReservationHours {
     pub description: Option<String>,
+    pub format: TournamentFormat,
     pub hours: Vec<ReservationsSlot>,
 }
 
 impl ReservationHours {
+    pub fn is_for_teams(&self, slot: &Slot) -> bool {
+        slot.is_tournament && self.format == TournamentFormat::Teams
+    }
+
+    pub fn has_drawn_teams(&self, slot: &Slot) -> bool {
+        slot.is_tournament && self.format == TournamentFormat::DrawnTeams
+    }
+
     pub fn has_tournament(&self) -> bool {
         self.hours.iter().any(|hour| hour.slot.is_tournament)
     }
@@ -65,6 +75,7 @@ impl ReservationHours {
                     })
                     .collect(),
                 description: day_structure.description,
+                format: day_structure.format,
             });
         }
 
@@ -144,6 +155,7 @@ impl ReservationHours {
 
         Ok(Self {
             description: day_structure.description,
+            format: day_structure.format,
             hours,
         })
     }

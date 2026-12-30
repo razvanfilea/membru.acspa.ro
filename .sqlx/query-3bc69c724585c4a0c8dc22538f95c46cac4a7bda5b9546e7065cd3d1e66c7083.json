@@ -156,6 +156,17 @@
             "name": "monthly_fee"
           }
         }
+      },
+      {
+        "name": "manual_mp",
+        "ordinal": 14,
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "manual_mp"
+          }
+        }
       }
     ],
     "parameters": {
@@ -174,6 +185,7 @@
       false,
       false,
       false,
+      true,
       true,
       true
     ]

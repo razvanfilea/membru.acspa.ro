@@ -35,7 +35,7 @@
             {{ members.len() }} {% if members.len() == 1 %}membru{% else %}membri{% endif %}
         </p>
 
-        {% for member in members %}
+        {% for (member, mp) in members %}
         <a href="/admin/members/view/{{ member.id }}" class="card-row">
             <div class="flex flex-row flex-wrap items-center gap-x-3 gap-y-1">
                 <p class="text-lg font-semibold">{{ member.display_name() }}</p>
@@ -51,6 +51,9 @@
 
             <div class="flex flex-col md:flex-row md:flex-wrap md:gap-x-6 mt-1 text-sm text-base-content/60 leading-snug">
                 <span class="truncate">{{ member.email }}</span>
+                {% if let Some(mp) = mp %}
+                <span>MP Amatur <span class="font-mono">{{ mp.formatted() }}</span></span>
+                {% endif %}
                 <span>Zi de naștere <span class="font-mono">{{ member.birthday.to_readable() }}</span></span>
                 <span>Membru din <span class="font-mono">{{ member.member_since.to_readable() }}</span></span>
                 {% if member.received_gift.is_some() %}

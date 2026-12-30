@@ -1,0 +1,20 @@
+{# The caller block holds the date and hour fields #}
+{% import "components/player_picker.html" as pickers %}
+{% macro form() %}
+<form class="flex flex-col gap-4"
+      hx-put="/admin/guests/team"
+      hx-target="#errors-list"
+      hx-swap="none"
+      hx-on:guests-changed="this.reset(); this.closest('[popover]')?.hidePopover()">
+    {{ caller() }}
+    {{ pickers::picker("player_1", "Jucător 1", true) }}
+    {{ pickers::picker("player_2", "Jucător 2", true) }}
+    <label class="floating-label">
+        <span>Nume echipă (opțional)</span>
+        <input name="team_name" type="text" class="input w-full" maxlength="24"
+               placeholder="Nume echipă (opțional)" autocomplete="off"/>
+    </label>
+    {{ pickers::team_mp() }}
+    <button type="submit" class="btn btn-success">Adaugă echipa</button>
+</form>
+{% endmacro %}

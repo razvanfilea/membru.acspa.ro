@@ -1,4 +1,5 @@
 use crate::model::location::Location;
+use crate::tournament::TournamentFormat;
 use sqlx::{SqliteExecutor, query};
 use time::{Date, Weekday};
 
@@ -51,6 +52,7 @@ fn format_minutes(minutes: i64) -> String {
 pub struct DayStructure {
     pub slots: Vec<Slot>,
     pub description: Option<String>,
+    pub format: TournamentFormat,
 }
 
 impl DayStructure {
@@ -71,6 +73,7 @@ impl DayStructure {
         Self {
             slots,
             description: None,
+            format: TournamentFormat::Singles,
         }
     }
 
@@ -91,6 +94,12 @@ impl DayStructure {
         self.slots.iter().find(|slot| slot.is_tournament)
     }
 
+    /// Only teams can sign up at this hour
+    pub fn is_for_teams(&self, hour: u8) -> bool {
+        self.format == TournamentFormat::Teams
+            && self.slot_at(hour).is_some_and(|slot| slot.is_tournament)
+    }
+
     pub fn slot_at(&self, hour: u8) -> Option<&Slot> {
         self.slots.iter().find(|slot| slot.hour() == hour)
     }
@@ -108,8 +117,9 @@ impl DayStructure {
         };
 
         let Some(day) = query!(
-            "select type as kind, slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description, slot_capacity
-             from alternative_days where date = $1",
+            r#"select type as kind, slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description,
+                slot_capacity, tournament_format as "format: TournamentFormat"
+             from alternative_days where date = $1"#,
             date
         )
         .fetch_optional(executor)
@@ -134,6 +144,7 @@ impl DayStructure {
             })
         };
         structure.description = day.description;
+        structure.format = day.format;
 
         Ok(structure)
     }

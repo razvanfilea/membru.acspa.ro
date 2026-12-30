@@ -3,6 +3,7 @@ use crate::http::error::{HttpResult, bail};
 use crate::model::day_structure::DayStructure;
 use crate::model::user_reservation::UserReservation;
 use crate::reservation::reschedule_day;
+use crate::tournament::TournamentFormat;
 use crate::utils::date_formats::DateFormatExt;
 use axum::Router;
 use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, query, query_as, query_scalar};
@@ -11,6 +12,7 @@ use time::{Date, OffsetDateTime};
 pub(crate) mod calendar;
 mod holidays;
 mod restrictions;
+mod tournament_players;
 mod tournaments;
 
 pub fn router() -> Router<AppState> {
@@ -30,6 +32,7 @@ struct NewAlternativeDay {
     slots_per_day: u8,
     capacity: Option<u8>,
     consumes_reservation: bool,
+    format: TournamentFormat,
 }
 
 async fn add_alternative_day(
@@ -53,8 +56,8 @@ async fn add_alternative_day(
 
     query!(
         "insert into alternative_days (type, date, description, slots_start_hour, slots_start_minute,
-         slot_duration, slot_capacity, slots_per_day, consumes_reservation)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+         slot_duration, slot_capacity, slots_per_day, consumes_reservation, tournament_format)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         type_name,
         day.date,
         description,
@@ -63,7 +66,8 @@ async fn add_alternative_day(
         day.duration,
         day.capacity,
         day.slots_per_day,
-        day.consumes_reservation
+        day.consumes_reservation,
+        day.format
     )
     .execute(tx)
     .await?;
@@ -80,6 +84,7 @@ struct AlternativeDay {
     duration: i64,
     slot_capacity: Option<i64>,
     consumes_reservation: bool,
+    format: TournamentFormat,
     created_at: OffsetDateTime,
 }
 
@@ -105,7 +110,7 @@ async fn get_alternative_day(
 ) -> sqlx::Result<Option<AlternativeDay>> {
     let day_type = day_type.as_ref();
     query_as!(AlternativeDay, "select date, COALESCE(description, '') as 'description!: String',
-        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, slots_start_minute as 'start_minute', created_at
+        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute', created_at
         from alternative_days where type = $1 and date = $2", day_type, date)
         .fetch_optional(executor)
         .await
@@ -117,7 +122,7 @@ async fn get_alternative_days(
 ) -> sqlx::Result<Vec<AlternativeDay>> {
     let day_type = day_type.as_ref();
     query_as!(AlternativeDay, "select date, COALESCE(description, '') as 'description',
-        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, slots_start_minute as 'start_minute', created_at
+        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute', created_at
         from alternative_days where type = $1
         order by date desc, created_at", day_type)
         .fetch_all(pool)

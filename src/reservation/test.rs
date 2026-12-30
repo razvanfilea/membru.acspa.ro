@@ -1287,6 +1287,39 @@ mod tournament_day {
         )
     }
 
+    #[sqlx::test]
+    async fn only_teams_sign_up_when_they_are_not_drawn(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user, _, _) = setup(&pool, 2, 2).await?;
+        set_tournament(&pool, &location, Some((18, None, 2))).await?;
+        let set_format = async |format: &str| {
+            sqlx::query("update alternative_days set tournament_format = $1")
+                .bind(format)
+                .execute(&pool)
+                .await
+        };
+        let add = async |created_for| {
+            let referral = Some(Referral {
+                is_special: false,
+                created_for,
+            });
+            create_reservation(&pool, &location, NOW, &user, DATE, 18, referral).await
+        };
+
+        set_format("teams").await?;
+        assert_eq!(
+            book(&pool, &location, &user, 18).await,
+            Err(ReservationError::TeamsOnly)
+        );
+        assert_eq!(add("Ion Pop").await, Err(ReservationError::TeamsOnly));
+        assert!(add("HIDRO - Ion Pop @ Dan Rus").await.is_ok());
+        // The rest of the day isn't part of the tournament
+        assert!(book(&pool, &location, &user, 20).await.is_ok());
+
+        set_format("drawn_teams").await?;
+        assert!(book(&pool, &location, &user, 18).await.is_ok());
+        Ok(())
+    }
+
     // The test location has the slots 18-20 and 20-22, with a capacity of 1
 
     #[sqlx::test]

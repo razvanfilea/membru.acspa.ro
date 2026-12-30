@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "insert into alternative_days (type, date, description, slots_start_hour, slots_start_minute,\n         slot_duration, slot_capacity, slots_per_day, consumes_reservation, tournament_format)\n         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 10
+    },
+    "nullable": []
+  },
+  "hash": "0aac3672acd3d0455c8f0ac842192c47f449b83443d06953103698b279ae5847"
+}

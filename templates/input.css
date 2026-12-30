@@ -224,6 +224,22 @@
     .calendar-day-other {
         @apply bg-transparent opacity-40 hover:bg-base-100;
     }
+    .player-picker {
+        @apply flex flex-col gap-1;
+    }
+    .picker-mp {
+        @apply w-16 shrink-0 text-right font-mono text-sm empty:hidden;
+    }
+    .picker-list {
+        @apply max-h-60 overflow-y-auto rounded-xl bg-base-100 p-1;
+
+        > li {
+            @apply rounded-lg px-3 py-2 wrap-break-word;
+        }
+        > [role="option"] {
+            @apply cursor-pointer hover:bg-base-300 aria-selected:bg-base-300;
+        }
+    }
     .name-detail {
         @apply block text-xs font-normal opacity-75 wrap-break-word;
     }

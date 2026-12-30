@@ -7,6 +7,7 @@ use crate::http::pages::admin::schedule_overrides::{
 };
 use crate::model::day_structure::HOLIDAY_SCHEDULE;
 use crate::model::user_reservation::UserReservation;
+use crate::tournament::TournamentFormat;
 use crate::utils::date_formats::IsoDate;
 use crate::utils::local_date;
 use axum::extract::{Path, State};
@@ -47,6 +48,7 @@ async fn create_holiday(
 
     let schedule = HOLIDAY_SCHEDULE;
     let day = NewAlternativeDay {
+        format: TournamentFormat::Singles,
         date,
         description: new_day.description.clone(),
         start_hour: schedule.start_hour as u8,

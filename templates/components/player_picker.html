@@ -1,0 +1,18 @@
+{# Only someone from the database can be picked, the script in player_picker_script.html does the rest #}
+{% macro picker(name, label, required) %}
+<div class="player-picker">
+    <div class="flex items-center gap-2">
+        <label class="floating-label grow min-w-0">
+            <span>{{ label }}</span>
+            <input name="{{ name }}" type="text" class="input w-full" placeholder="{{ label }}" maxlength="60" role="combobox" aria-expanded="false" aria-autocomplete="list"
+                   autocomplete="off" autocapitalize="words" spellcheck="false" {% if required %}required{% endif %}>
+        </label>
+        <span class="picker-mp" aria-label="MP"></span>
+    </div>
+    <ul class="picker-list" role="listbox" aria-label="{{ label }}" hidden></ul>
+</div>
+{% endmacro %}
+
+{% macro team_mp() %}
+<p class="flex justify-between gap-2 text-sm">MP-ul echipei <b data-team-mp class="font-mono">–</b></p>
+{% endmacro %}

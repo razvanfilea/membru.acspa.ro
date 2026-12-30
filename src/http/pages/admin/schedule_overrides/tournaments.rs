@@ -3,13 +3,14 @@ use crate::http::error::{HttpError, HttpResult, OrBail, bail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
     AlternativeDay, AlternativeDayType, NewAlternativeDay, add_alternative_day,
-    delete_alternative_day, get_alternative_day, get_alternative_days,
+    delete_alternative_day, get_alternative_day, get_alternative_days, tournament_players,
 };
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::DayStructure;
 use crate::model::user::User;
 use crate::reservation::{count_deleted_reservations, promote_waiting, reschedule_day};
+use crate::tournament::TournamentFormat;
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
@@ -31,6 +32,7 @@ pub fn router() -> Router<AppState> {
         .route("/edit/{date}", get(edit_tournament_page))
         .route("/edit/{date}", post(update_tournament))
         .route("/{date}", delete(delete_tournament))
+        .merge(tournament_players::router())
 }
 
 pub(super) async fn get_tournament_day(
@@ -76,6 +78,7 @@ async fn tournaments_page(
 #[template(path = "admin/tournaments/new_edit_page.html")]
 struct NewOrEditTournamentTemplate {
     user: User,
+    format: TournamentFormat,
     current: Option<AlternativeDay>,
     current_date: Date,
 }
@@ -83,6 +86,7 @@ struct NewOrEditTournamentTemplate {
 async fn new_tournament_page(auth_session: AuthSession) -> HttpResult {
     NewOrEditTournamentTemplate {
         user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        format: TournamentFormat::Singles,
         current: None,
         current_date: local_date(),
     }
@@ -138,6 +142,11 @@ async fn apply_to_reservations(
     Ok(None)
 }
 
+/// Teams are signed up by an admin, so they would use the admin's own weekly limit
+fn consumes_reservation(format: TournamentFormat, checkbox: Option<&str>) -> bool {
+    format != TournamentFormat::Teams && checkbox == Some("on")
+}
+
 #[derive(Deserialize)]
 struct NewTournament {
     date: IsoDate,
@@ -148,6 +157,8 @@ struct NewTournament {
     duration: u8,
     capacity: Option<String>,
     consumes_reservation: Option<String>,
+    #[serde(default)]
+    format: TournamentFormat,
     confirmed_deletions: Option<i64>,
 }
 
@@ -173,7 +184,11 @@ async fn create_tournament(
         duration: tournament.duration,
         slots_per_day: 1,
         capacity,
-        consumes_reservation: tournament.consumes_reservation == Some("on".to_string()),
+        consumes_reservation: consumes_reservation(
+            tournament.format,
+            tournament.consumes_reservation.as_deref(),
+        ),
+        format: tournament.format,
     };
 
     let mut tx = state.write_pool.begin().await?;
@@ -218,6 +233,7 @@ async fn edit_tournament_page(
 
     NewOrEditTournamentTemplate {
         user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        format: current.format,
         current: Some(current),
         current_date: local_date(),
     }
@@ -233,6 +249,8 @@ struct UpdatedTournament {
     duration: u8,
     capacity: Option<String>,
     consumes_reservation: Option<String>,
+    #[serde(default)]
+    format: TournamentFormat,
     confirmed_deletions: Option<i64>,
 }
 
@@ -259,13 +277,14 @@ async fn update_tournament(
         .or_bail("Nu exista acest turneu")?;
     let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
 
-    let consumes_reservation = updated.consumes_reservation == Some("on".to_string());
+    let consumes_reservation =
+        consumes_reservation(updated.format, updated.consumes_reservation.as_deref());
     let start_minute = Some(updated.start_minute).filter(|minute| (1..60).contains(minute));
 
     query!(
         "update alternative_days
           set description = $2, slots_start_hour = $3, slots_start_minute = $4, slot_duration = $5,
-           slot_capacity = $6, consumes_reservation = $7
+           slot_capacity = $6, consumes_reservation = $7, tournament_format = $8
           where date = $1",
         date,
         updated.description,
@@ -273,7 +292,8 @@ async fn update_tournament(
         start_minute,
         updated.duration,
         capacity,
-        consumes_reservation
+        consumes_reservation,
+        updated.format
     )
     .execute(&mut *tx)
     .await?;

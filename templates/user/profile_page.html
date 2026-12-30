@@ -27,6 +27,10 @@
                         <span>Membru din {{ user.member_since.to_readable() }}</span>
                     </div>
 
+                    {% if let Some(mp) = mp %}
+                    <p class="text-sm text-base-content/60">MP Amatur: <span class="font-mono text-base-content">{{ mp.formatted() }}</span> <span class="text-xs">({{ mp.source() }})</span></p>
+                    {% endif %}
+
                     <div class="flex items-center gap-2 text-sm text-base-content/60 flex-wrap">
                         <span>Telefon:
                             {% if let Some(phone) = user.phone_number %}

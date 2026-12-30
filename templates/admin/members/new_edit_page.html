@@ -73,6 +73,15 @@
                    value="{{ values.received_gift }}" class="input input-lg w-full"/>
         </label>
 
+        <div class="flex flex-col gap-1.5">
+            <label class="floating-label">
+                <span>MP manual</span>
+                <input name="manual_mp" type="number" inputmode="decimal" step="0.01" min="0" max="100" placeholder="MP manual"
+                       autocomplete="off" aria-describedby="manual_mp_hint" value="{{ values.manual_mp }}" class="input input-lg w-full"/>
+            </label>
+            <p id="manual_mp_hint" class="px-1 text-sm text-base-content/60">Folosit doar dacă membrul nu este găsit în clasamentul de pe amatur.ro.</p>
+        </div>
+
         <label class="label">
             <input name="has_key" type="checkbox" class="toggle toggle-primary" autocomplete="off"
                    {% if values.has_key %}checked{% endif %}/>

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select date, COALESCE(description, '') as 'description',\n        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, slots_start_minute as 'start_minute', created_at\n        from alternative_days where type = $1\n        order by date desc, created_at",
+  "query": "select date, COALESCE(description, '') as 'description!: String',\n        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute', created_at\n        from alternative_days where type = $1 and date = $2",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
         }
       },
       {
-        "name": "description",
+        "name": "description!: String",
         "ordinal": 1,
         "type_info": "Text",
         "origin": "Expression"
@@ -65,8 +65,19 @@
         }
       },
       {
-        "name": "start_minute",
+        "name": "format: TournamentFormat",
         "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alternative_days",
+            "name": "tournament_format"
+          }
+        }
+      },
+      {
+        "name": "start_minute",
+        "ordinal": 7,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -77,7 +88,7 @@
       },
       {
         "name": "created_at",
-        "ordinal": 7,
+        "ordinal": 8,
         "type_info": "Datetime",
         "origin": {
           "Table": {
@@ -88,7 +99,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -97,9 +108,10 @@
       false,
       true,
       false,
+      false,
       true,
       false
     ]
   },
-  "hash": "579252a49b2bc794f3e8e157f04cf18682c3f4a96b2dc09735abd72965adaabf"
+  "hash": "4d14b00ed00fcc2dd7308426b89fdbeda686d4acef0162c223f9d8b5f6e48fe6"
 }

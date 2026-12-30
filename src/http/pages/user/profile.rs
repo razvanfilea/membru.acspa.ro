@@ -9,6 +9,7 @@ use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::role::UserRole;
 use crate::model::user::UserDetails;
 use crate::model::user_reservation::{GroupedUserReservations, ReservationsCount};
+use crate::mp::{Mp, MpRanking};
 use crate::utils::date_formats::DateFormatExt;
 use crate::utils::{date_formats, local_date};
 use askama::Template;
@@ -22,6 +23,7 @@ pub async fn profile_page(auth_session: AuthSession, State(state): State<AppStat
     #[template(path = "user/profile_page.html")]
     struct ProfileTemplate {
         user: UserDetails,
+        mp: Option<Mp>,
         reservations: Vec<GroupedUserReservations>,
         show_cancelled: bool,
         this_weeks_reservations: ReservationsCount,
@@ -54,6 +56,7 @@ pub async fn profile_page(auth_session: AuthSession, State(state): State<AppStat
             current_year,
         )
         .await?,
+        mp: MpRanking::fetch(&state.read_pool).await?.find_member(&user),
         user,
         show_cancelled: false,
         this_weeks_reservations,

@@ -1,5 +1,6 @@
 {% import "components/color_mapper.html" as color_mapper %}
 {% import "admin/guests/add_guest_form.html" as add_guest %}
+{% import "admin/guests/add_team_form.html" as add_team %}
 
 {% macro res_btn(index, id, res) %}
 <button {% if id != "cancelled" %} popovertarget="popover_{{ id }}_{{ slot.slot.hour() }}_{{ index }}"{% endif %}
@@ -102,16 +103,29 @@
         {% endif %}
 
         {% if enable_editing && slot.reservations.is_ok() %}
+        {% if reservation_hours.is_for_teams(slot.slot) %}
+        <p class="text-sm text-base-content/70">Turneu de dublu. Echipele sunt înscrise de organizatori.</p>
+        {% else if reservation_hours.has_drawn_teams(slot.slot) %}
+        <p class="text-sm text-base-content/70">Turneu de dublu. Te înscrii singur, echipele se trag la sorți.</p>
+        {% endif %}
         <div class="flex flex-row flex-wrap gap-2">
+            {% if !reservation_hours.is_for_teams(slot.slot) %}
             <input name="reservation" type="radio" autocomplete="off"
                    aria-label="{% if slot.slot.is_tournament %}Înscrie-te la turneu{% else %}Rezervare{% endif %}"
                    hx-post="/choose_hour" hx-target="#confirmation" hx-swap="outerHTML show:bottom"
                    class="btn btn-md btn-outline w-fit {% if slot.slot.is_tournament %}btn-warning{% else %}btn-accent{% endif %}"/>
+            {% endif %}
 
             {% if user.admin_panel_access %}
+            {% if reservation_hours.is_for_teams(slot.slot) %}
+            <button class="btn btn-md btn-outline btn-info" popovertarget="popover_create_team">
+                Adaugă echipă
+            </button>
+            {% else %}
             <button class="btn btn-md btn-outline btn-info" popovertarget="popover_create_guest_{{ slot.slot.hour() }}">
                 Adaugă invitat
             </button>
+            {% endif %}
             {% endif %}
 
             {% if user.can_block_hours && !slot.slot.is_tournament %}
@@ -125,6 +139,15 @@
         {% let guest_date = selected_date.to_iso() %}
         {% let guest_hour = slot.slot.hour() %}
         {% let guest_form_id = format!("home_guest_{}", guest_hour) %}
+        {% if reservation_hours.is_for_teams(slot.slot) %}
+        <div id="popover_create_team" class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
+            <p class="mb-4">Adaugă o echipă la turneu</p>
+            {% call add_team::form() %}
+            <input type="hidden" name="date" value="{{ guest_date }}">
+            <input type="hidden" name="hour" value="{{ guest_hour }}">
+            {% endcall %}
+        </div>
+        {% else %}
         <div id="popover_create_guest_{{ slot.slot.hour() }}" class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
             <p class="mb-4">Adaugă un invitat la ora <b>{{ guest_hour }}</b></p>
             {% call add_guest::form(guest_form_id) %}
@@ -132,6 +155,7 @@
             <input type="hidden" name="hour" value="{{ guest_hour }}">
             {% endcall %}
         </div>
+        {% endif %}
         {% endif %}
 
         {% endif %}
