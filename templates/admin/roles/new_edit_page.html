@@ -47,6 +47,12 @@
                    {% if let Some(val)=current %}{% if let Some(fee) = val.monthly_fee_amount() %}value="{{ fee }}"{% endif %}{% endif %}/>
         </label>
 
+        <label class="label">
+            <input name="can_block_hours" type="checkbox" class="toggle toggle-primary" autocomplete="off"
+                   {% if let Some(val)=current %}{% if val.can_block_hours %} checked{% endif %}{% endif %}/>
+            Poate bloca ore pentru antrenament
+        </label>
+
         {% if let Some(val) = current %}
         <button class="btn btn-primary mt-2" hx-post="/admin/roles/edit/{{ val.id }}">
             Actualizează

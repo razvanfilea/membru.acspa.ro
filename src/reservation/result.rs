@@ -1,3 +1,4 @@
+use askama::filters::{Html, escape};
 use std::fmt::{Display, Formatter};
 
 #[derive(Debug, PartialEq)]
@@ -36,7 +37,10 @@ impl Display for ReservationError {
                     write!(f, "Ai făcut deja o astfel de rezervare.")
                 }
             }
-            ReservationError::Restriction(message) => write!(f, "{}", message),
+            // Shown as HTML, and trainings contain a name the trainer can change
+            ReservationError::Restriction(message) => match escape(message, Html) {
+                Ok(message) => write!(f, "{message}"),
+            },
             ReservationError::DatabaseError(e) => write!(
                 f,
                 "Eroare cu baza de date, trimite te rog un screenshot cu aceasta eroare: {}",

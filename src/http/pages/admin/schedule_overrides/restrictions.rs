@@ -27,7 +27,7 @@ pub(super) async fn get_restrictions_for_day(
 ) -> Result<Vec<Restriction>, Error> {
     query_as!(
         Restriction,
-        "select hour, message from restrictions where date = $1 order by hour",
+        "select hour, message, trainer_id from restrictions where date = $1 order by hour",
         date
     )
     .fetch_all(pool)
@@ -130,9 +130,13 @@ async fn delete_restriction(
         .execute(&state.write_pool)
         .await?;
     } else {
-        query!("delete from restrictions where date = $1", date)
-            .execute(&state.write_pool)
-            .await?;
+        // The trainings are listed separately, so they stay
+        query!(
+            "delete from restrictions where date = $1 and trainer_id is null",
+            date
+        )
+        .execute(&state.write_pool)
+        .await?;
     }
 
     day_details_response(state, date).await

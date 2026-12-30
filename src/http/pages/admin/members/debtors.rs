@@ -572,6 +572,7 @@ mod tests {
             role: "Member".into(),
             is_active: true,
             admin_panel_access: false,
+            can_block_hours: false,
         };
         assert!(check_user_has_paid(&pool, &user1).await?);
 
@@ -594,6 +595,7 @@ mod tests {
             role: "Member".into(),
             is_active: true,
             admin_panel_access: false,
+            can_block_hours: false,
         };
         assert!(check_user_has_paid(&pool, &user2).await?);
 
@@ -618,6 +620,7 @@ mod tests {
             role: "Member".into(),
             is_active: true,
             admin_panel_access: false,
+            can_block_hours: false,
         };
         assert!(!check_user_has_paid(&pool, &user3).await?);
 

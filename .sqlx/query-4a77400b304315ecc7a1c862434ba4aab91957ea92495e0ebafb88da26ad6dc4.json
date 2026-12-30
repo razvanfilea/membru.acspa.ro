@@ -81,8 +81,19 @@
         }
       },
       {
-        "name": "members_count",
+        "name": "can_block_hours",
         "ordinal": 7,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "user_roles",
+            "name": "can_block_hours"
+          }
+        }
+      },
+      {
+        "name": "members_count",
+        "ordinal": 8,
         "type_info": "Integer",
         "origin": "Expression"
       }
@@ -98,6 +109,7 @@
       true,
       false,
       true,
+      false,
       false
     ]
   },

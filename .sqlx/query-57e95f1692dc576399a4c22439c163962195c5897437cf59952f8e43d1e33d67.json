@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "select exists(select 1 from reservations where date = $1 and location = $2 and hour = $3 and cancelled = false)",
+  "describe": {
+    "columns": [
+      {
+        "name": "exists(select 1 from reservations where date = $1 and location = $2 and hour = $3 and cancelled = false)",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "57e95f1692dc576399a4c22439c163962195c5897437cf59952f8e43d1e33d67"
+}

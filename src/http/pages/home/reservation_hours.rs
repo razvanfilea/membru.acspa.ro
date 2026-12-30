@@ -26,6 +26,8 @@ pub struct Reservations {
 pub struct ReservationsSlot {
     pub slot: Slot,
     pub reservations: Result<Reservations, String>,
+    /// Set when a trainer blocked the hour
+    pub trainer_id: Option<i64>,
 }
 
 pub struct ReservationHours {
@@ -44,7 +46,7 @@ impl ReservationHours {
         let mut tx = state.read_pool.begin().await?;
         let restrictions = query_as!(
             Restriction,
-            "select hour, message from restrictions where date = $1 order by hour",
+            "select hour, message, trainer_id from restrictions where date = $1 order by hour",
             date
         )
         .fetch_all(tx.as_mut())
@@ -59,6 +61,7 @@ impl ReservationHours {
                     .map(|slot| ReservationsSlot {
                         slot,
                         reservations: Err(restriction.message.clone()),
+                        trainer_id: None,
                     })
                     .collect(),
                 description: day_structure.description,
@@ -92,6 +95,7 @@ impl ReservationHours {
                     return ReservationsSlot {
                         slot,
                         reservations: Err(restriction.message.clone()),
+                        trainer_id: restriction.trainer_id,
                     };
                 }
 
@@ -133,6 +137,7 @@ impl ReservationHours {
                         waiting,
                         cancelled,
                     }),
+                    trainer_id: None,
                 }
             })
             .collect();

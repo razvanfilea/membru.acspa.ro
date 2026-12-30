@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "update user_roles set name = $2, reservations = $3, guest_reservations = $4, color = $5, monthly_fee = $6, can_block_hours = $7 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "abe45375ad704a81c230520745b68dfca221d4599e33d57db74161276f7506c4"
+}

@@ -9,6 +9,7 @@ pub struct UserRole {
     pub color: Option<String>,
     #[allow(dead_code)]
     pub admin_panel_access: bool,
+    pub can_block_hours: bool,
     pub monthly_fee: Option<i64>,
 }
 

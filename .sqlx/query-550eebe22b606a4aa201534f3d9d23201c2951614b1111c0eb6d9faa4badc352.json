@@ -79,6 +79,17 @@
             "name": "monthly_fee"
           }
         }
+      },
+      {
+        "name": "can_block_hours",
+        "ordinal": 7,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "user_roles",
+            "name": "can_block_hours"
+          }
+        }
       }
     ],
     "parameters": {
@@ -91,7 +102,8 @@
       false,
       true,
       false,
-      true
+      true,
+      false
     ]
   },
   "hash": "550eebe22b606a4aa201534f3d9d23201c2951614b1111c0eb6d9faa4badc352"

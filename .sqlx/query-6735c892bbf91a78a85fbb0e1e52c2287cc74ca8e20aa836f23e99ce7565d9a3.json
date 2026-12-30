@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select hour, message from restrictions where date = $1 order by hour",
+  "query": "select hour, message, trainer_id from restrictions where date = $1 order by hour",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,17 @@
             "name": "message"
           }
         }
+      },
+      {
+        "name": "trainer_id",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "restrictions",
+            "name": "trainer_id"
+          }
+        }
       }
     ],
     "parameters": {
@@ -31,8 +42,9 @@
     },
     "nullable": [
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "ba152fc02256ff06a6d78bebc202c122e7035a5f897952a34fe3152393b67d5f"
+  "hash": "6735c892bbf91a78a85fbb0e1e52c2287cc74ca8e20aa836f23e99ce7565d9a3"
 }

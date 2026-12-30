@@ -34,6 +34,7 @@ async fn roles_page(State(state): State<AppState>, auth_session: AuthSession) ->
         pub guest_reservations: i64,
         pub color: Option<String>,
         pub admin_panel_access: bool,
+        pub can_block_hours: bool,
         pub monthly_fee: Option<i64>,
         pub members_count: i64,
     }
@@ -73,6 +74,7 @@ struct NewRole {
     as_guest: i64,
     color: String,
     monthly_fee: Option<String>,
+    can_block_hours: Option<String>,
 }
 
 #[derive(Template)]
@@ -97,6 +99,7 @@ struct ValidatedRole {
     color: CssColor,
     /// In cents, `None` when the role has no fee
     monthly_fee: Option<i64>,
+    can_block_hours: bool,
 }
 
 impl NewRole {
@@ -127,6 +130,7 @@ impl NewRole {
             as_guest: self.as_guest,
             color: CssColor::parse_or_none(Some(&self.color)),
             monthly_fee,
+            can_block_hours: self.can_block_hours.is_some(),
         })
     }
 }
@@ -146,12 +150,13 @@ async fn create_new_role(State(state): State<AppState>, Form(role): Form<NewRole
 
     role_saved(
         query!(
-            "insert into user_roles (name, reservations, guest_reservations, color, monthly_fee) values ($1, $2, $3, $4, $5)",
+            "insert into user_roles (name, reservations, guest_reservations, color, monthly_fee, can_block_hours) values ($1, $2, $3, $4, $5, $6)",
             role.name,
             role.reservations,
             role.as_guest,
             color,
-            role.monthly_fee
+            role.monthly_fee,
+            role.can_block_hours
         )
         .execute(&state.write_pool)
         .await,
@@ -190,13 +195,14 @@ async fn update_role(
 
     role_saved(
         query!(
-            "update user_roles set name = $2, reservations = $3, guest_reservations = $4, color = $5, monthly_fee = $6 where id = $1",
+            "update user_roles set name = $2, reservations = $3, guest_reservations = $4, color = $5, monthly_fee = $6, can_block_hours = $7 where id = $1",
             role_id,
             role.name,
             role.reservations,
             role.as_guest,
             color,
-            role.monthly_fee
+            role.monthly_fee,
+            role.can_block_hours
         )
         .execute(&state.write_pool)
         .await,

@@ -90,6 +90,17 @@
             "name": "admin_panel_access"
           }
         }
+      },
+      {
+        "name": "can_block_hours",
+        "ordinal": 8,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "user_roles",
+            "name": "can_block_hours"
+          }
+        }
       }
     ],
     "parameters": {
@@ -100,6 +111,7 @@
       false,
       false,
       true,
+      false,
       false,
       false,
       false,

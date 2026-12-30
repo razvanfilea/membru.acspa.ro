@@ -28,6 +28,7 @@ use tracing::{error, info};
 mod panels;
 pub mod reservation_hours;
 pub mod socket;
+mod training;
 
 const DAYS_AHEAD_ALLOWED: time::Duration = time::Duration::days(14);
 
@@ -38,6 +39,7 @@ pub fn router() -> Router<AppState> {
         .route("/choose_hour", post(hour_picker))
         .route("/reservation", post(confirm_reservation))
         .route("/reservation", delete(cancel_reservation))
+        .merge(training::router())
 }
 
 async fn index(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {

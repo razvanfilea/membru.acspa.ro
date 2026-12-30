@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "select exists(select 1 from restrictions where date = $1 and location = $2 and (hour = $3 or hour is null))",
+  "describe": {
+    "columns": [
+      {
+        "name": "exists(select 1 from restrictions where date = $1 and location = $2 and (hour = $3 or hour is null))",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5af17ef820aed01225a080cb9a337ddc914c474b33984b789c22bcc2516dec69"
+}

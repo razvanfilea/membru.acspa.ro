@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "insert into restrictions (date, hour, location, message, trainer_id) values ($1, $2, $3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "52697f7bf42f06a082ae79880d7ff1398f497ffb97b7ea7dcc2750beaa8ac661"
+}

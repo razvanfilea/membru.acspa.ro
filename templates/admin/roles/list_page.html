@@ -16,6 +16,9 @@
                 {% if role.admin_panel_access %}
                 <span class="badge badge-sm badge-primary badge-soft">Admin</span>
                 {% endif %}
+                {% if role.can_block_hours %}
+                <span class="badge badge-sm badge-info badge-soft">Blochează ore</span>
+                {% endif %}
                 <a href="/admin/roles/edit/{{ role.id }}" class="btn-icon-edit" title="Editează rolul">
                     <span class="material-symbols-outlined">edit</span>
                 </a>

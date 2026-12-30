@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "delete from restrictions where date = $1 and trainer_id is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "dc6f14c86b65cfe4525d5d1931d1ef052c7048ddb6a7a70fd238561772308b96"
+}

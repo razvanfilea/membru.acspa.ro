@@ -14,6 +14,7 @@ pub struct User {
     pub role: String,
     pub is_active: bool,
     pub admin_panel_access: bool,
+    pub can_block_hours: bool,
 }
 
 #[derive(Debug, Clone)]

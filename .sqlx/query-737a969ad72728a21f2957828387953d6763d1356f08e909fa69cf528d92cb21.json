@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "insert into user_roles (name, reservations, guest_reservations, color, monthly_fee, can_block_hours) values ($1, $2, $3, $4, $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "737a969ad72728a21f2957828387953d6763d1356f08e909fa69cf528d92cb21"
+}
