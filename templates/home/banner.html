@@ -1,0 +1,39 @@
+{% if !user.is_active %}
+<section id="home_banner" hidden></section>
+{% else if let Some(next) = next_reservation %}
+<section id="home_banner" class="home-banner">
+    <svg class="max-sm:hidden absolute right-0 inset-y-0 h-full w-3/4 max-w-160" viewBox="0 0 640 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="7">
+            {% for i in 0..9 %}
+            <path d="M{{ 120 + i * 34 }} 260 Q {{ 300 + i * 22 }} {{ 150 - i * 12 }} 640 {{ 10 + i * 13 }}"/>
+            {% endfor %}
+        </g>
+        <circle cx="470" cy="130" r="34" fill="#fff"/>
+    </svg>
+    <svg class="sm:hidden absolute right-0 inset-y-0 h-full" viewBox="0 0 200 90" aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="3">
+            {% for i in 0..7 %}
+            <path d="M{{ i * 21 }} 92 Q {{ 80 + i * 11 }} {{ 40 + i * 4 }} 176 45"/>
+            {% endfor %}
+        </g>
+        <circle cx="176" cy="45" r="14" fill="#fff"/>
+    </svg>
+
+    <h1 class="relative text-xl sm:text-3xl font-extrabold leading-tight">
+        {% if next.in_waiting %}În așteptare{% else %}Joci{% endif %} {{ day_label }} la {{ next.hour }}:{{ format!("{:02}", next.start_minute.unwrap_or_default()) }}
+    </h1>
+    <div class="relative flex flex-wrap items-center gap-x-4 gap-y-2 text-sm sm:text-base">
+        <p class="font-medium">{{ next.date.to_readable() }} · {{ location_name }}</p>
+        <p class="rounded-full bg-black/80 px-3 py-0.5 text-sm text-white">Cod intrare: <b class="font-mono">{{ entrance_code }}</b></p>
+    </div>
+
+    {% if is_selectable %}
+    <button class="absolute inset-0 rounded-2xl cursor-pointer" onclick="openHomeDay('{{ next.date.to_iso() }}')"
+            aria-label="Vezi ziua {{ next.date.to_readable() }}"></button>
+    {% endif %}
+</section>
+{% else %}
+<section id="home_banner" class="flex justify-end">
+    <p class="rounded-full bg-base-200 px-3 py-1 text-sm">Cod intrare: <b class="font-mono">{{ entrance_code }}</b></p>
+</section>
+{% endif %}

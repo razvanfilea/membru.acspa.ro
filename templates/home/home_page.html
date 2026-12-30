@@ -7,17 +7,11 @@
 {% block content %}
 <div class="flex flex-col" style="min-height: calc(100vh - 72px)">
     <div class="page-shell max-w-7xl grow" {% if has_paid %} hx-ws:connect="/ws" {% endif %}>
-        {% if !global_vars.homepage_message.is_empty() || user.is_active %}
-        <div class="flex flex-wrap items-center gap-2 -mb-2 md:mb-0">
-            {% if !global_vars.homepage_message.is_empty() %}
-            <p class="alert alert-info text-sm grow">{{ global_vars.homepage_message }}</p>
-            {% endif %}
-
-            {% if user.is_active %}
-            <p class="bg-base-200 rounded-full px-3 py-1 text-sm text-nowrap ml-auto">Cod intrare: <b class="font-mono">{{ global_vars.entrance_code }}</b></p>
-            {% endif %}
-        </div>
+        {% if !global_vars.homepage_message.is_empty() %}
+        <p class="alert alert-info text-sm">{{ global_vars.homepage_message }}</p>
         {% endif %}
+
+        {{ banner|safe }}
 
         <div id="main" class="flex flex-col xl:flex-row gap-4 md:gap-6">
             {{ calendar|safe }}
@@ -90,6 +84,13 @@
         document.querySelectorAll('#home_calendar .calendar-day[aria-pressed="true"]')
             .forEach(other => other.setAttribute('aria-pressed', 'false'));
         cell.setAttribute('aria-pressed', 'true');
+    }
+
+    function openHomeDay(date) {
+        document.querySelector(`#home_calendar .calendar-day[data-date="${date}"]`)?.click();
+        if (window.matchMedia('(width < 80rem)').matches) {
+            document.getElementById('day_panel').scrollIntoView({ behavior: 'smooth' });
+        }
     }
 
     // Changes sent while the socket was down are lost, so after every (re)connect tell the server

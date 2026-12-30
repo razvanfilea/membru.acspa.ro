@@ -2,7 +2,9 @@ use crate::http::AppState;
 use crate::http::error::{HttpError, HttpResult};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::members::debtors::check_user_has_paid;
-use crate::http::pages::home::panels::{CalendarTemplate, DayPanelTemplate, clamp_date};
+use crate::http::pages::home::panels::{
+    BannerTemplate, CalendarTemplate, DayPanelTemplate, clamp_date,
+};
 use crate::http::pages::home::reservation_hours::ReservationHours;
 use crate::http::pages::notification_template::NotificationBubbleResponse;
 use crate::model::user::User;
@@ -157,6 +159,10 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
                     error!("Database error fetching the calendar");
                     continue;
                 };
+                let Ok(banner) = BannerTemplate::render(&state, &user).await else {
+                    error!("Database error fetching the banner");
+                    continue;
+                };
                 let panel = if clamped != selected_date || can_reserve != showing_hours {
                     DayPanelTemplate::render(&state, clamped, &user, has_paid)
                         .await
@@ -174,7 +180,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
 
                 selected_date = clamped;
                 showing_hours = can_reserve;
-                partial("home_calendar", &calendar) + &panel
+                partial("home_banner", &banner) + &partial("home_calendar", &calendar) + &panel
             }
             message = recv_task => {
                 let Some(ws_message) = WsMessage::parse(message) else {
@@ -193,8 +199,15 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
                 let Some(panel) = DayPanelTemplate::render(&state, selected_date, &user, has_paid).await else {
                     continue;
                 };
-                let panel = partial("day_panel", &panel);
+                let mut panel = partial("day_panel", &panel);
                 showing_hours = user.is_active && has_paid;
+
+                if ws_message.resync {
+                    match BannerTemplate::render(&state, &user).await {
+                        Ok(banner) => panel += &partial("home_banner", &banner),
+                        Err(e) => error!("Database error fetching the banner: {e}"),
+                    }
+                }
 
                 // The clicked day is highlighted by the browser, so the calendar is only needed to
                 // put back an invalid date, or after a reconnect when it may have missed changes

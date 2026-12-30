@@ -2,7 +2,7 @@ use crate::http::AppState;
 use crate::http::error::{HttpError, HttpResult, OrBail, bail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::members::debtors::check_user_has_paid;
-use crate::http::pages::home::panels::{CalendarTemplate, DayPanelTemplate};
+use crate::http::pages::home::panels::{BannerTemplate, CalendarTemplate, DayPanelTemplate};
 use crate::http::pages::home::socket::handle_ws;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::DayStructure;
@@ -52,6 +52,7 @@ async fn index(State(state): State<AppState>, auth_session: AuthSession) -> Http
     #[template(path = "home/home_page.html")]
     struct HomeTemplate {
         user: User,
+        banner: String,
         calendar: String,
         day_panel: String,
         global_vars: GlobalVars,
@@ -74,6 +75,7 @@ async fn index(State(state): State<AppState>, auth_session: AuthSession) -> Http
 
     let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let has_paid = check_user_has_paid(&state.read_pool, &auth_user).await?;
+    let banner = BannerTemplate::render(&state, &auth_user).await?;
     let calendar = CalendarTemplate::render(&state, current_date, current_date).await?;
     let day_panel = DayPanelTemplate::render(&state, current_date, &auth_user, has_paid)
         .await
@@ -81,6 +83,7 @@ async fn index(State(state): State<AppState>, auth_session: AuthSession) -> Http
 
     HomeTemplate {
         user: auth_user,
+        banner,
         calendar,
         day_panel,
         global_vars: GlobalVars::fetch(&state.read_pool).await?,

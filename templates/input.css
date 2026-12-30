@@ -163,6 +163,10 @@
         @apply btn btn-sm rounded-full text-white items-center;
     }
 
+    .home-banner {
+        @apply relative overflow-hidden rounded-2xl bg-primary text-primary-content
+               flex flex-col gap-2 p-4 sm:px-6 sm:py-5;
+    }
     .page-shell {
         @apply p-2 sm:p-4 md:p-8 w-full max-w-6xl mx-auto flex flex-col gap-4 md:gap-6;
     }

@@ -18,7 +18,7 @@
             </button>
             {% else %}
             {% let events = markers.get(date).copied().unwrap_or_default() %}
-            <button class="calendar-day"
+            <button class="calendar-day" data-date="{{ date.to_iso() }}"
                     hx-trigger="click"
                     hx-vals='{"selected_date": "{{ date.to_iso() }}"}'
                     hx-ws:send

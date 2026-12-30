@@ -25,6 +25,30 @@ impl UserReservation {
             && is_cancellable_at(self.date, self.hour as u8, self.start_minute, local_time())
     }
 
+    /// The user's first reservation that has not started yet, including the ones in waiting
+    pub async fn fetch_next(
+        executor: impl SqliteExecutor<'_>,
+        user_id: i64,
+        now: OffsetDateTime,
+    ) -> sqlx::Result<Option<Self>> {
+        let today = now.date();
+        let upcoming = query_as!(
+            Self,
+            "select r.date, r.hour, a.slots_start_minute as 'start_minute?', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r
+             left join alternative_days a on a.date = r.date
+             where user_id = $1 and cancelled = false and created_for is null and r.date >= $2
+             order by r.date, r.hour",
+            user_id,
+            today
+        )
+        .fetch_all(executor)
+        .await?;
+
+        Ok(upcoming
+            .into_iter()
+            .find(|res| is_cancellable_at(res.date, res.hour as u8, res.start_minute, now)))
+    }
+
     pub async fn delete_on_day(
         executor: impl SqliteExecutor<'_>,
         date: Date,
@@ -154,5 +178,40 @@ impl ReservationsCount {
         }
 
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::SqlitePool;
+    use time::macros::{date, datetime};
+
+    #[sqlx::test]
+    async fn next_reservation_skips_started_cancelled_and_guests(
+        pool: SqlitePool,
+    ) -> sqlx::Result<()> {
+        sqlx::query(
+            "insert into reservations (user_id, location, date, hour, created_for, cancelled) values
+             (0, 1, '2026-01-01', 18, null, false),
+             (0, 1, '2026-01-02', 10, null, false),
+             (0, 1, '2026-01-02', 18, null, true),
+             (0, 1, '2026-01-02', 20, 'Ana', false),
+             (0, 1, '2026-01-05', 20, null, false),
+             (0, 1, '2026-01-05', 18, null, false)",
+        )
+        .execute(&pool)
+        .await?;
+
+        let next = |now| UserReservation::fetch_next(&pool, 0, now);
+
+        let before = next(datetime!(2026-01-02 09:59 UTC)).await?.unwrap();
+        assert_eq!((before.date, before.hour), (date!(2026 - 01 - 02), 10));
+
+        let started = next(datetime!(2026-01-02 10:00 UTC)).await?.unwrap();
+        assert_eq!((started.date, started.hour), (date!(2026 - 01 - 05), 18));
+
+        assert!(next(datetime!(2026-01-05 20:00 UTC)).await?.is_none());
+        Ok(())
     }
 }

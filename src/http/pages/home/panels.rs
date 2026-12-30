@@ -2,9 +2,12 @@ use crate::http::AppState;
 use crate::http::pages::admin::schedule_overrides::calendar::{DayEvents, get_day_markers};
 use crate::http::pages::home::DAYS_AHEAD_ALLOWED;
 use crate::http::pages::home::socket::HoursTemplate;
+use crate::model::global_vars::GlobalVars;
 use crate::model::user::User;
+use crate::model::user_reservation::UserReservation;
 use crate::utils::date_formats::{self, DateFormatExt};
 use crate::utils::dates::DateRangeIter;
+use crate::utils::local_time;
 use askama::Template;
 use std::collections::HashMap;
 use time::Date;
@@ -33,6 +36,48 @@ fn window_title(from: Date, to: Date) -> String {
             month(to),
             to.year()
         )
+    }
+}
+
+fn day_label(date: Date, today: Date) -> String {
+    match (date - today).whole_days() {
+        0 => "astăzi".to_string(),
+        1 => "mâine".to_string(),
+        _ => date_formats::weekday_as_str(date.weekday()).to_lowercase(),
+    }
+}
+
+#[derive(Template)]
+#[template(path = "home/banner.html")]
+pub struct BannerTemplate<'a> {
+    user: &'a User,
+    next_reservation: Option<UserReservation>,
+    day_label: String,
+    /// Whether the reservation is on a day that the calendar can open
+    is_selectable: bool,
+    location_name: &'a str,
+    entrance_code: String,
+}
+
+impl<'a> BannerTemplate<'a> {
+    pub async fn render(state: &'a AppState, user: &'a User) -> sqlx::Result<String> {
+        let now = local_time();
+        let next_reservation = UserReservation::fetch_next(&state.read_pool, user.id, now).await?;
+
+        Ok(Self {
+            user,
+            day_label: next_reservation
+                .as_ref()
+                .map(|next| day_label(next.date, now.date()))
+                .unwrap_or_default(),
+            is_selectable: next_reservation
+                .as_ref()
+                .is_some_and(|next| clamp_date(next.date, now.date()) == next.date),
+            next_reservation,
+            location_name: state.location.name.as_ref(),
+            entrance_code: GlobalVars::fetch(&state.read_pool).await?.entrance_code,
+        }
+        .to_string())
     }
 }
 

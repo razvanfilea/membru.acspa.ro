@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "select r.date, r.hour, a.slots_start_minute as 'start_minute?', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r\n             left join alternative_days a on a.date = r.date\n             where user_id = $1 and cancelled = false and created_for is null and r.date >= $2\n             order by r.date, r.hour",
+  "describe": {
+    "columns": [
+      {
+        "name": "date",
+        "ordinal": 0,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "date"
+          }
+        }
+      },
+      {
+        "name": "hour",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "hour"
+          }
+        }
+      },
+      {
+        "name": "start_minute?",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "alternative_days",
+            "name": "slots_start_minute"
+          }
+        }
+      },
+      {
+        "name": "as_guest",
+        "ordinal": 3,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "as_guest"
+          }
+        }
+      },
+      {
+        "name": "cancelled",
+        "ordinal": 4,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "cancelled"
+          }
+        }
+      },
+      {
+        "name": "in_waiting",
+        "ordinal": 5,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "in_waiting"
+          }
+        }
+      },
+      {
+        "name": "created_at",
+        "ordinal": 6,
+        "type_info": "Datetime",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bb8eb121746f40b3a0dcce0aee327a5aa0fc1048c037043649639cdd5b74dbc8"
+}
