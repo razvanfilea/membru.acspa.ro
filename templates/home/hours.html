@@ -5,8 +5,8 @@
 <button {% if id != "cancelled" %} popovertarget="popover_{{ id }}_{{ slot.start_hour }}_{{ index }}"{% endif %}
         class="btn-reservation
     {{ color_mapper::map_rust_color(res.color) }}
-    {% if id == "cancelled" %}border-2 border-red-400/90 opacity-75{% endif %}
-    {% if id == "waiting" %}border-2 border-yellow-500{% endif %}">
+    {% if id == "cancelled" %}border-2 border-error/90 opacity-75{% endif %}
+    {% if id == "waiting" %}border-2 border-warning{% endif %}">
 
     {{ index }}. {{ res.name }}
 
@@ -63,7 +63,7 @@
         {% endif %}
 
         {% if let Err(restriction) = slot.reservations %}
-        <p class="text-red-600 font-semibold">{{ restriction }}</p>
+        <p class="text-error font-semibold">{{ restriction }}</p>
         {% endif %}
 
         {% if let Ok(reservations) = slot.reservations %}
@@ -71,7 +71,7 @@
         <hr class="border-dashed border-base-content/30">
 
         <div class="flex flex-row flex-wrap gap-2 items-center">
-            <p class="text-yellow-500 underline">În așteptare:</p>
+            <p class="text-warning underline">În așteptare:</p>
             {% for res in reservations.waiting %}
             {{ res_btn(loop.index, "waiting", res) }}
             {% endfor %}
@@ -82,7 +82,7 @@
         <hr class="border-dashed border-base-content/30">
 
         <div class="flex flex-row flex-wrap gap-2 items-center">
-            <p class="text-red-400 underline">Retrași:</p>
+            <p class="text-error underline">Retrași:</p>
             {% for res in reservations.cancelled %}
             {{ res_btn(loop.index, "cancelled", res) }}
             {% endfor %}
