@@ -1,0 +1,28 @@
+use sqlx::{SqliteExecutor, query_as};
+use time::Date;
+
+pub struct Registration {
+    /// The nickname of members that have one, like on the home page
+    pub name: String,
+}
+
+/// The people that have a place in the tournament, in the order they signed up
+pub async fn fetch_registrations(
+    executor: impl SqliteExecutor<'_>,
+    location_id: i64,
+    date: Date,
+) -> sqlx::Result<Vec<Registration>> {
+    query_as!(
+        Registration,
+        r#"select coalesce(r.created_for, u.nickname, u.name) as "name!: String"
+           from reservations r
+           inner join users u on r.user_id = u.id
+           inner join alternative_days d on d.date = r.date and d.type = 'turneu' and d.slots_start_hour = r.hour
+           where r.date = $1 and r.location = $2 and r.cancelled = 0 and r.in_waiting = 0
+           order by r.created_at"#,
+        date,
+        location_id
+    )
+    .fetch_all(executor)
+    .await
+}

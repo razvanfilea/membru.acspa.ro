@@ -224,6 +224,9 @@
     .calendar-day-other {
         @apply bg-transparent opacity-40 hover:bg-base-100;
     }
+    .name-detail {
+        @apply block text-xs font-normal opacity-75 wrap-break-word;
+    }
     .event-dot {
         @apply size-1.5 sm:size-2 rounded-full shrink-0;
     }

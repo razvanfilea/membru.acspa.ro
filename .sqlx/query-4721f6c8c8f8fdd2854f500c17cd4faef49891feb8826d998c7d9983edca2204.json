@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "select coalesce(r.created_for, u.nickname, u.name) as \"name!: String\"\n           from reservations r\n           inner join users u on r.user_id = u.id\n           inner join alternative_days d on d.date = r.date and d.type = 'turneu' and d.slots_start_hour = r.hour\n           where r.date = $1 and r.location = $2 and r.cancelled = 0 and r.in_waiting = 0\n           order by r.created_at",
+  "describe": {
+    "columns": [
+      {
+        "name": "name!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4721f6c8c8f8fdd2854f500c17cd4faef49891feb8826d998c7d9983edca2204"
+}

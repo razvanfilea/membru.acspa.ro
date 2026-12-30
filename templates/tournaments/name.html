@@ -1,0 +1,4 @@
+{% macro name(name) %}
+<span class="block wrap-break-word">{{ name.main }}</span>
+{% if let Some(detail) = name.detail %}<span class="name-detail">{{ detail }}</span>{% endif %}
+{% endmacro %}

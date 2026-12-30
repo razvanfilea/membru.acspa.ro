@@ -1,0 +1,19 @@
+{% import "tournaments/name.html" as names %}
+{% import "components/section_header.html" as section %}
+{% import "components/empty_state.html" as empty_state %}
+{% if registrations.is_empty() %}
+{{ empty_state::with_subtitle("groups", "Nu există înscriși", "Participanții apar aici după ce se înscriu la turneu.") }}
+{% else %}
+<section class="surface-card">
+    {% call section::header("groups", "primary", "Înscriși", "În ordinea înscrierii") %}
+    <span class="badge badge-soft font-bold">{{ registrations.len() }}</span>
+    {% endcall %}
+    <ol class="p-4 grid sm:grid-cols-2 gap-x-6 gap-y-3">
+        {% for registration in registrations %}
+        {% let player = Name::new(registration.name) %}
+        <li class="flex gap-3"><span class="w-6 shrink-0 text-right font-mono text-base-content/60">{{ loop.index }}</span>
+            <span class="min-w-0">{{ names::name(player) }}</span></li>
+        {% endfor %}
+    </ol>
+</section>
+{% endif %}

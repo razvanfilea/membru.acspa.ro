@@ -12,6 +12,7 @@ mod db;
 mod http;
 mod model;
 mod reservation;
+mod tournament;
 mod utils;
 
 #[tokio::main]
