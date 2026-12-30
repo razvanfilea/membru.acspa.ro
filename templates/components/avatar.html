@@ -1,0 +1,6 @@
+{# Decorative: the name is always written next to it #}
+{% macro avatar(name, class) %}
+<span class="flex items-center justify-center rounded-full shrink-0 bg-base-content/10 text-base-content font-semibold {{ class }}" aria-hidden="true">
+    {{- crate::utils::initials(name) -}}
+</span>
+{% endmacro %}

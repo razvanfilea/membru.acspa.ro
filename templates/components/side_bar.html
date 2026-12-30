@@ -1,3 +1,4 @@
+{% import "components/avatar.html" as avatar %}
 <li><a href="/tt" target="_blank" rel="noopener">
     <span class="material-symbols-outlined text-red-500">sports_tennis</span>
     Aplicație turnee
@@ -6,7 +7,7 @@
 <div class="divider">Profil</div>
 
 <li><a href="/profile">
-    <img src="https://ui-avatars.com/api/?name={{ user.display_name()|urlencode }}&rounded=true&format=svg" loading="lazy" width="48px" height="48px" alt="{{user.display_name()}}"/>
+    {{ avatar::avatar(user.display_name(), "size-12 text-lg") }}
     <div class="flex flex-col">
         <span class="text-md">{{ user.display_name() }}</span>
         <span class="text-sm text-base-content/70">{{ user.role }}</span>
