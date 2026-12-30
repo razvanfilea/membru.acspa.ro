@@ -34,7 +34,7 @@
     </button>
     {% endcall %}
 
-    <div class="section-body flex flex-col gap-4">
+    <div class="section-body flex flex-col gap-6">
         {% if !admin_reservations_view %}
         <label hx-get="/profile/reservations/{{ selected_year }}?show_cancelled={{ !show_cancelled }}"
                hx-target="#reservations-container" hx-swap="outerHTML"

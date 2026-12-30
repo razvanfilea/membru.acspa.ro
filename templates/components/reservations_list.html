@@ -1,7 +1,8 @@
 {% for group in reservations %}
-<div class="flex flex-col bg-base-100 p-4 rounded-xl">
-    <p class="text-xl font-medium mb-4">{{ date_formats::month_as_str(group.month) }} {{ group.year }}</p>
+<div class="flex flex-col">
+    <p class="text-xl font-medium mb-1">{{ date_formats::month_as_str(group.month) }} {{ group.year }}</p>
 
+    <div class="divided-grid">
     {% for reservation in group.reservations %}
     <div class="reservation-row flex flex-row justify-between items-center gap-2">
         <div class="flex flex-col gap-1">
@@ -28,11 +29,8 @@
         {% endif %}
     </div>
 
-    {% if !loop.last %}
-    <div class="divider"></div>
-    {% endif %}
-
     {% endfor %}
+    </div>
 
 </div>
 {% endfor %}

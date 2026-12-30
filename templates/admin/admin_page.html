@@ -77,27 +77,23 @@
             {% if debtors.is_empty() %}
             {{ empty_state::with_subtitle("check_circle", "Nicio restanță", format!("Toți membrii sunt la zi pe anul {}.", year)) }}
             {% else %}
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+            <div class="divided-grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {% for item in debtors %}
-                <div class="flex flex-col gap-2 p-4 rounded-xl bg-base-100">
+                <div class="flex flex-col gap-2">
                     <div class="flex justify-between items-start gap-2">
                         <a href="/admin/members/view/{{ item.member.id }}"
                            class="font-bold text-base line-clamp-1 hover:text-primary hover:underline transition-colors"
                            title="{{ item.member.name }}">
                             {{ item.member.name }}
                         </a>
-                        <span class="badge badge-error font-bold shrink-0">
+                        <span class="badge {% if item.unpaid_months.len() >= 3 %}badge-error{% else %}badge-neutral{% endif %} font-bold shrink-0">
                             {{ item.unpaid_months.len() }} {% if item.unpaid_months.len() == 1 %} lună {% else %} luni {% endif %}
                         </span>
                     </div>
 
-                    <div class="flex flex-wrap gap-1.5 grow content-start">
-                        {% for m in item.unpaid_months %}
-                        <span class="badge badge-sm badge-soft badge-error font-mono uppercase font-bold tracking-wide">
-                            {{ m }}
-                        </span>
-                        {% endfor %}
-                    </div>
+                    <p class="text-sm text-base-content/70">
+                        {% for m in item.unpaid_months %}{{ m }}{% if !loop.last %}, {% endif %}{% endfor %}
+                    </p>
                 </div>
                 {% endfor %}
             </div>

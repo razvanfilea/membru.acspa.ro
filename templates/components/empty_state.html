@@ -1,12 +1,12 @@
 {% macro simple(icon, title) %}
-<div class="col-span-full py-8 flex flex-col items-center justify-center text-base-content/50 bg-base-content/5 rounded-xl">
+<div class="col-span-full py-8 flex flex-col items-center justify-center text-base-content/50">
     <span class="material-symbols-outlined text-3xl opacity-50 mb-1">{{ icon }}</span>
     <p class="text-sm font-semibold">{{ title }}</p>
 </div>
 {% endmacro %}
 
 {% macro with_subtitle(icon, title, subtitle) %}
-<div class="col-span-full py-12 flex flex-col items-center justify-center text-base-content/50 bg-base-content/5 rounded-2xl">
+<div class="col-span-full py-12 flex flex-col items-center justify-center text-base-content/50">
     <div class="p-4 bg-base-content/5 rounded-full mb-3">
         <span class="material-symbols-outlined text-4xl opacity-50">{{ icon }}</span>
     </div>

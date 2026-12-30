@@ -9,14 +9,15 @@
     </button>
     {% endcall %}
 
-    <div class="section-body grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
+    <div class="section-body">
+        <div class="divided-grid md:grid-cols-2 xl:grid-cols-3">
         {% for br in breaks %}
         <div class="break-card">
             <div class="flex justify-between items-start">
-                <div class="flex flex-col relative pl-6 border-l-2 border-base-content/10 transition-colors">
+                <div class="flex flex-col relative ml-2 pl-6 border-l-2 border-base-content/10 transition-colors">
 
                     <div class="relative mb-2 md:mb-6">
-                        <span class="absolute -left-7.75 top-1.5 w-3.5 h-3.5 rounded-full bg-success ring-4 ring-base-100"></span>
+                        <span class="absolute -left-7.75 top-1.5 w-3.5 h-3.5 rounded-full bg-success ring-4 ring-base-200"></span>
                         <span class="text-xs font-bold text-success tracking-wider uppercase">Început</span>
                         <div class="font-bold text-xl text-base-content mt-0.5">
                             {{ br.start_date.to_month_year() }}
@@ -24,7 +25,7 @@
                     </div>
 
                     <div class="relative">
-                        <span class="absolute -left-7.75 top-1.5 w-3.5 h-3.5 rounded-full bg-error ring-4 ring-base-100"></span>
+                        <span class="absolute -left-7.75 top-1.5 w-3.5 h-3.5 rounded-full bg-error ring-4 ring-base-200"></span>
                         <span class="text-xs font-bold text-error tracking-wider uppercase">Sfârșit (inclusiv)</span>
                         <div class="font-bold text-xl text-base-content mt-0.5">
                             {{ br.end_date.to_month_year() }}
@@ -50,7 +51,7 @@
             <div class="grow"></div>
 
             {% if let Some(reason) = br.reason %}
-            <div class="bg-base-200 items-center rounded-lg p-3 flex gap-2">
+            <div class="items-center flex gap-2">
                 <span class="material-symbols-outlined text-base-content/50 text-sm mt-0.5 shrink-0">sticky_note_2</span>
                 <p class="text-sm italic leading-snug wrap-break-word">{{ reason }}</p>
             </div>
@@ -70,5 +71,6 @@
         {% if breaks.is_empty() %}
         {{ empty_state::with_subtitle("event_busy", "Nu există pauze înregistrate", "Apasă pe \"Adaugă pauză\" pentru a suspenda abonamentul.") }}
         {% endif %}
+        </div>
     </div>
 </section>

@@ -84,9 +84,9 @@
             <span class="material-symbols-outlined">block</span>
             <h4 class="font-semibold">Restricții orare</h4>
         </div>
-        <div class="flex flex-col rounded-xl bg-base-100 overflow-hidden">
+        <div class="flex flex-col">
             {% for res in day.restrictions %}
-            <div class="flex justify-between items-center gap-2 px-3 py-2 border-b border-base-content/5 last:border-b-0 text-sm">
+            <div class="flex justify-between items-center gap-2 py-2 border-b border-base-content/5 last:border-b-0 text-sm">
                 <div class="min-w-0">
                     <span class="font-semibold font-mono">{% if let Some(h) = res.hour %}{{ h }}:00{% else %}Toată ziua{% endif %}</span>
                     {% if !res.message.is_empty() %}
@@ -118,7 +118,7 @@
             <span class="material-symbols-outlined">person_add</span>
             <h4 class="font-semibold">Invitați</h4>
         </div>
-        <div class="flex flex-col rounded-xl bg-base-100 overflow-hidden">
+        <div class="flex flex-col -mx-4">
             {% for guest in day.guests %}
             {% include "admin/guests/guest_row.html" %}
             {% endfor %}
@@ -131,9 +131,11 @@
     <section class="flex flex-col gap-2">
         <h4 class="font-semibold text-base-content/70">Acțiuni</h4>
 
+        <div class="action-list">
+
         {% if day.has_history() %}
         <a href="/admin/history?date={{ day.date.to_iso() }}"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl bg-base-100 hover:bg-base-300 transition-colors">
+           class="action-link">
             <span class="material-symbols-outlined text-info">history</span>
             <span class="font-medium grow">Istoric rezervări</span>
             <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
@@ -164,7 +166,7 @@
 
         {% if day.holiday.is_none() %}
         <a href="/admin/tournaments/new?date={{ day.date.to_iso() }}"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl bg-base-100 hover:bg-base-300 transition-colors">
+           class="action-link">
             <span class="material-symbols-outlined text-warning">trophy</span>
             <span class="font-medium grow">Adaugă turneu</span>
             <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
@@ -225,7 +227,7 @@
                     <div id="hour_selection_wrapper" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                         {% for hour in day.day_structure.iter() %}
                         {% if day.is_restriction_hour_available(hour.into()) %}
-                        <label class="flex items-center justify-center py-2 rounded-lg bg-base-200 cursor-pointer transition-colors
+                        <label class="flex items-center justify-center py-2 rounded-lg bg-base-100 cursor-pointer transition-colors
                             hover:bg-base-300 has-checked:bg-error has-checked:text-error-content">
                             <span class="text-sm font-semibold font-mono">{{ hour }}</span>
                             <input type="checkbox" name="hour" value="{{ hour }}" class="hour-checkbox hidden"/>
@@ -240,6 +242,7 @@
         </div>
         {% endif %}
         {% endif %}
+        </div>
     </section>
     {% endif %}
 </div>

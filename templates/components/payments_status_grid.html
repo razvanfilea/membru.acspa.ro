@@ -114,7 +114,7 @@
         {% if admin_payments_status_grid %}
         <div class="divider my-0"></div>
 
-        <div class="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1">
+        <div class="flex flex-row flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <h4 class="font-semibold">Plăți pentru {{ selected_year }}</h4>
             <span class="text-sm">
                 <span class="text-base-content/60" title="Partea din plăți alocată lunilor din {{ active_year }}">Total alocat pe {{ active_year }}:</span>
@@ -123,7 +123,7 @@
             </span>
         </div>
 
-        <div class="grid grid-cols-1 mdl:grid-cols-2 gap-2 md:gap-3">
+        <div class="divided-grid mdl:grid-cols-2">
             {% for payment in year_payments %}
             <div class="payment-card">
 
@@ -131,7 +131,7 @@
                         hx-delete="/admin/members/payments/{{ payment.id }}"
                         hx-vals='{"view_year": {{ active_year }}}'
                         hx-confirm="Sigur vrei să ștergi această plată?"
-                        class="md:hidden m-4 absolute top-1 right-1 btn btn-ghost btn-circle text-base-content/50 hover:text-error transition-colors z-10"
+                        class="md:hidden absolute top-3 right-0 btn btn-ghost btn-circle text-base-content/50 hover:text-error transition-colors z-10"
                         title="Șterge plata">
                     <span class="material-symbols-outlined">delete</span>
                 </button>
@@ -149,7 +149,7 @@
                         </div>
                     </div>
 
-                    <div class="hidden md:block w-px h-8 bg-base-300"></div>
+                    <div class="hidden md:block w-px h-8 bg-base-content/10"></div>
 
                     <div class="flex flex-col justify-center gap-1.5 min-w-0">
                         <div class="flex flex-wrap gap-1">

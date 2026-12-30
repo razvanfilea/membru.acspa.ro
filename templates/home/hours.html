@@ -35,7 +35,7 @@
 
 {% endmacro %}
 
-<div id="hours" class="flex flex-col gap-2 sm:gap-4">
+<div id="hours">
     {% if reservation_hours.description.is_some() || reservation_hours.capacity.is_some() %}
     <h4 class="text-xl mb-2">
         {% if let Some(description) = reservation_hours.description %}
@@ -46,17 +46,20 @@
         {% endif %}
     </h4>
     {% endif %}
+    <div class="divided-grid">
     {% for slot in reservation_hours.hours %}
-    <div hx-vals:inherited:append='{"hour": {{ slot.start_hour }} }' class="bg-base-100 rounded-xl p-3 sm:p-4 flex flex-col gap-2 sm:gap-3">
+    <div hx-vals:inherited:append='{"hour": {{ slot.start_hour }} }' class="flex flex-col gap-2 sm:gap-3">
         {% let minute = format!(":{:02}", slot.minute.unwrap_or_default()) %}
-        <h5 class="font-medium">Ora {{ slot.start_hour }}{{ minute }} - {{ slot.end_hour }}{{ minute }}</h5>
+        <h5 class="font-semibold">Ora {{ slot.start_hour }}{{ minute }} - {{ slot.end_hour }}{{ minute }}</h5>
 
         {% if let Ok(reservations) = slot.reservations %}
+        {% if !reservations.active.is_empty() %}
         <div class="flex flex-row flex-wrap gap-1 items-center">
             {% for res in reservations.active %}
             {{ res_btn(loop.index, "reservation", res) }}
             {% endfor %}
         </div>
+        {% endif %}
         {% endif %}
 
         {% if let Err(restriction) = slot.reservations %}
@@ -117,4 +120,5 @@
         {% endif %}
     </div>
     {% endfor %}
+    </div>
 </div>

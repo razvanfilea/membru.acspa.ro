@@ -83,23 +83,10 @@ impl HistoryEvent {
         match self {
             HistoryEvent::Created => "bg-success/15 text-success",
             HistoryEvent::Cancelled | HistoryEvent::Deleted => "bg-error/15 text-error",
-            HistoryEvent::Expired => "bg-accent/15 text-accent",
             HistoryEvent::Promoted => "bg-info/15 text-info",
             HistoryEvent::MovedToWaiting => "bg-warning/15 text-warning",
             HistoryEvent::HourChanged => "bg-secondary/15 text-secondary",
-            HistoryEvent::Updated => "bg-base-300 text-base-content/60",
-        }
-    }
-
-    pub fn text_class(&self) -> &'static str {
-        match self {
-            HistoryEvent::Created => "text-success",
-            HistoryEvent::Cancelled | HistoryEvent::Deleted => "text-error",
-            HistoryEvent::Expired => "text-accent",
-            HistoryEvent::Promoted => "text-info",
-            HistoryEvent::MovedToWaiting => "text-warning",
-            HistoryEvent::HourChanged => "text-secondary",
-            HistoryEvent::Updated => "text-base-content/60",
+            HistoryEvent::Expired | HistoryEvent::Updated => "bg-base-300 text-base-content/60",
         }
     }
 }
@@ -129,8 +116,12 @@ impl HistoryEntry {
 
     fn is_cancelled_on_reservation_day(&self, offset: UtcOffset) -> bool {
         self.event == HistoryEvent::Cancelled
-            && self.changed_by == Some(self.user_id)
+            && self.is_changed_by_member()
             && self.changed_at.to_offset(offset).date() == self.date
+    }
+
+    pub fn is_changed_by_member(&self) -> bool {
+        self.changed_by == Some(self.user_id)
     }
 
     pub fn has_badges(&self) -> bool {
