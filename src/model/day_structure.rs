@@ -12,9 +12,9 @@ pub struct Schedule {
 }
 
 pub const HOLIDAY_SCHEDULE: Schedule = Schedule {
-    start_hour: 10,
+    start_hour: 7,
     slot_duration: 3,
-    slots_per_day: 4,
+    slots_per_day: 5,
 };
 
 /// Times are in minutes from midnight. Reservations refer to a slot by its start hour.
@@ -193,15 +193,15 @@ mod tests {
         );
         assert_eq!(
             regular_slots(HOLIDAY_SCHEDULE, (15, 0), 4),
-            ["10:00-13:00", "19:00-22:00"]
+            ["7:00-10:00", "10:00-13:00", "19:00-22:00"]
         );
         assert_eq!(
             regular_slots(HOLIDAY_SCHEDULE, (10, 30), 5),
-            ["16:00-19:00", "19:00-22:00"]
+            ["7:00-10:00", "16:00-19:00", "19:00-22:00"]
         );
         assert_eq!(
             regular_slots(HOLIDAY_SCHEDULE, (10, 30), 6),
-            ["19:00-22:00"]
+            ["7:00-10:00", "19:00-22:00"]
         );
     }
 }
