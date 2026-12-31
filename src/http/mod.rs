@@ -43,6 +43,7 @@ pub struct AppState {
     pub write_pool: SqlitePool,
     pub location: Arc<Location>,
     pub reservation_notifier: Arc<watch::Sender<()>>,
+    pub tournament_notifier: Arc<watch::Sender<()>>,
     pub login_limiter: Arc<LoginLimiter>,
 }
 
@@ -59,6 +60,7 @@ impl AppState {
             read_pool,
             write_pool,
             reservation_notifier: Arc::new(tx),
+            tournament_notifier: Arc::new(watch::Sender::new(())),
             login_limiter: Arc::new(LoginLimiter::default()),
         }
     }

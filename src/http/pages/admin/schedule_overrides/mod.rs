@@ -14,6 +14,7 @@ use time::Date;
 pub(crate) mod calendar;
 mod holidays;
 mod restrictions;
+mod tournament_draw;
 mod tournament_players;
 mod tournaments;
 

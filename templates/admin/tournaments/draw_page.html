@@ -1,0 +1,513 @@
+{% extends "base.html" %}
+
+{% block page_title %}Tragere la sorți{% endblock %}
+
+{% import "components/player_picker.html" as pickers %}
+
+{% macro stepper(name, label, value, max) %}
+<div class="flex items-center justify-between gap-3">
+    <label for="{{ name }}" class="font-semibold">{{ label }}</label>
+    <div class="join shrink-0">
+        <button type="button" class="btn btn-soft join-item btn-square" aria-label="Scade" onclick="step(this, -1)">
+            <span class="material-symbols-outlined">remove</span></button>
+        <input id="{{ name }}" name="{{ name }}" type="number" inputmode="numeric" min="1" max="{{ max }}" value="{{ value }}" required
+               class="input join-item w-14 text-center font-mono text-lg no-spinner" autocomplete="off">
+        <button type="button" class="btn btn-soft join-item btn-square" aria-label="Crește" onclick="step(this, 1)">
+            <span class="material-symbols-outlined">add</span></button>
+    </div>
+</div>
+{% endmacro %}
+
+{% macro format_card(value, icon, title, text, selected) %}
+<label class="card flex-row items-center gap-3 px-3 py-2 bg-base-200 transition-colors hover:bg-base-300
+              has-checked:bg-primary has-checked:text-primary-content has-checked:not-has-focus-visible:outline-transparent">
+    <input type="radio" name="format" value="{{ value }}" class="absolute" autocomplete="off" {% if selected %}checked{% endif %}>
+    <span class="material-symbols-outlined text-3xl">{{ icon }}</span>
+    <span class="min-w-0"><span class="block font-semibold">{{ title }}</span>
+        <span class="block text-sm opacity-75">{{ text }}</span></span>
+</label>
+{% endmacro %}
+
+{% macro handle() %}
+<button type="button" class="player-handle" title="Trage sau folosește săgețile sus și jos">
+    <span class="material-symbols-outlined">drag_indicator</span>
+</button>
+<span class="w-6 shrink-0 text-center leading-tight"><span class="player-seed block font-mono text-sm text-base-content/70"></span><span class="player-group block text-sm font-bold text-primary"></span></span>
+{% endmacro %}
+
+{% macro player_row(name, user_id, mp, mp_label) %}
+<li class="player-row" data-user-id="{% if let Some(user_id) = user_id %}{{ user_id }}{% endif %}" data-mp="{% if let Some(mp) = mp %}{{ mp }}{% endif %}">
+    {{ handle() }}
+    <div class="grow min-w-0">
+        <input type="text" value="{{ name }}" maxlength="100" aria-label="Nume" placeholder="Nume" autocomplete="off" spellcheck="false"
+               class="input input-ghost w-full px-2 max-sm:text-sm">
+        <p class="player-mp px-2 py-1 text-xs text-base-content/70 wrap-break-word empty:hidden">{{ mp_label }}</p>
+    </div>
+    <button type="button" class="player-remove btn btn-ghost btn-square text-base-content/60" aria-label="Elimină">
+        <span class="material-symbols-outlined">close</span>
+    </button>
+</li>
+{% endmacro %}
+
+{# The script writes the team from the data #}
+{% macro team_row(name, players) %}
+<li class="player-row" data-name="{{ name }}">
+    {{ handle() }}
+    {% for player in players.iter() %}
+    <data hidden value="{{ player.name }}" data-mp="{% if let Some(mp) = player.mp %}{{ mp }}{% endif %}" {% if player.is_known %}data-known{% endif %}></data>
+    {% endfor %}
+    <button type="button" class="team-open grow min-w-0 flex items-center gap-3 p-2 text-left cursor-pointer">
+        <span class="grow min-w-0">
+            <span class="team-name block font-semibold wrap-break-word empty:hidden"></span>
+            <span class="team-players block text-sm"></span>
+        </span>
+        <span class="team-mp shrink-0 font-mono text-sm"></span>
+        <span class="material-symbols-outlined text-base-content/60">edit</span>
+    </button>
+</li>
+{% endmacro %}
+
+{% block content %}
+<main class="page-shell max-w-2xl">
+    <header>
+        <h1 class="text-2xl font-bold wrap-break-word">{{ day.description }}</h1>
+        <p class="text-base-content/70">{{ day.date.to_readable() }}, ora {{ day.start_time() }}</p>
+    </header>
+
+    <form id="draw_form" class="flex flex-col gap-4 md:gap-6" hx-post="/admin/tournaments/{{ day.date.to_iso() }}/draw" hx-swap="none"
+          {% if results > 0 %}hx-confirm="Refă meciurile" data-confirm-note="Rezultatele introduse ({{ results }}) se șterg definitiv."{% endif %}>
+        <input type="hidden" name="known_results" value="{{ results }}">
+        <fieldset class="flex flex-col gap-2">
+            <legend class="text-lg font-bold mb-2">Cum se joacă?</legend>
+            {{ format_card("single", "sync_alt", "Fiecare cu fiecare", "O singură grupă, câștigă primul din clasament", !has_bracket) }}
+            {{ format_card("bracket", "account_tree", "Grupe + tablou", "Primii din fiecare grupă merg în eliminatorii", has_bracket) }}
+        </fieldset>
+
+        <fieldset id="bracket_settings" class="surface-card p-4 md:p-6 flex flex-col gap-3">
+            <legend class="sr-only">Grupe și tablou</legend>
+            {{ stepper("groups", "Număr de grupe", groups, 8) }}
+            {{ stepper("qualifiers", "Calificați din fiecare grupă", qualifiers, 16) }}
+            <label class="flex items-center justify-between gap-3 font-semibold cursor-pointer">
+                Meci pentru locul 3
+                <input name="third_place" type="checkbox" class="toggle toggle-primary" autocomplete="off" {% if third_place %}checked{% endif %}>
+            </label>
+            <p class="text-sm text-base-content/70">Cei necalificați pot juca pe tabloul B. Alegi după ce se termină grupele.</p>
+        </fieldset>
+
+        <fieldset class="surface-card p-4 md:p-6">
+            <legend class="sr-only">Seturi</legend>
+            <p class="font-semibold mb-2" aria-hidden="true">Seturi</p>
+            <div class="choice-row">
+                {% for option in [3i64, 5, 7] %}
+                <label><input type="radio" name="best_of" value="{{ option }}" class="sr-only" autocomplete="off"
+                              {% if option.clone() == best_of %}checked{% endif %}>{{ option / 2 + 1 }} din {{ option }}</label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <section class="surface-card p-4 md:p-6 flex flex-col gap-2">
+                <h2 id="players_title" class="text-base font-semibold">{% if day.is_doubles() %}Echipe{% else %}Participanți{% endif %} (<span id="player_count"></span>)</h2>
+                <p class="text-sm text-base-content/70">
+                    {% if has_ranking %}La început sunt ordonați după MP-ul de pe amatur.ro, cei fără MP la final.{% else %}MP-urile de pe amatur.ro nu au fost încă descărcate.{% endif %}
+                    Trage de mâner pentru a schimba ordinea. La grupe, primii sunt capi de serie.{% if day.is_doubles() %} MP-ul echipei este media celor doi jucători. Apasă pe o echipă pentru a o modifica.{% endif %}
+                </p>
+                <textarea name="players" hidden autocomplete="off"></textarea>
+                <textarea name="user_ids" hidden autocomplete="off"></textarea>
+                <ol id="player_list" class="flex flex-col gap-1.5" aria-labelledby="players_title">
+                    {% for player in players %}
+                    {{ player_row(player.name, player.user_id, player.found.mp, player.found.label) }}
+                    {% endfor %}
+                    {% for team in teams %}
+                    {{ team_row(team.name, team.players) }}
+                    {% endfor %}
+                </ol>
+                <template id="player_row">{% if day.is_doubles() %}{{ team_row("", Vec::<TeamPlayer>::new()) }}{% else %}{{ player_row("", None::<i64>, None::<f64>, "") }}{% endif %}</template>
+                {% if day.has_drawn_teams() %}
+                <div id="pairing" class="rounded-xl bg-base-100 p-3 flex flex-col gap-2" hidden>
+                    <p class="font-semibold">Trage echipele la sorți (<span id="alone_count"></span> jucători)</p>
+                    <p id="pairing_hint" class="text-sm text-base-content/70"></p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-primary" onclick="drawTeams(true)">Echilibrat</button>
+                        <button type="button" class="btn btn-soft" onclick="drawTeams(false)">Complet aleatoriu</button>
+                    </div>
+                </div>
+                {% endif %}
+                <div class="flex flex-wrap gap-2">
+                <button type="button" class="btn btn-soft" onclick="addPlayer()">
+                    <span class="material-symbols-outlined">add</span>
+                    Adaugă{% if day.is_doubles() && !day.has_drawn_teams() %} echipă{% endif %}
+                </button>
+                <button type="button" class="btn btn-soft" onclick="sortPlayers()">
+                    <span class="material-symbols-outlined">sort</span>
+                    Ordonează după MP
+                </button>
+                <button type="button" class="btn btn-soft" onclick="shufflePlayers()">
+                    <span class="material-symbols-outlined">shuffle</span>
+                    Amestecă ordinea
+                </button>
+                </div>
+        </section>
+
+        {% if exists %}
+        <button type="button" class="btn btn-ghost text-error w-fit" hx-swap="none"
+                hx-delete="/admin/tournaments/{{ day.date.to_iso() }}/draw"
+                hx-confirm="Șterge toate meciurile" data-confirm-note="Se șterg definitiv, împreună cu rezultatele lor.">
+            Șterge toate meciurile
+        </button>
+        {% endif %}
+
+        <div class="sticky bottom-0 z-10 -mx-2 sm:mx-0 p-3 sm:mb-4 bg-base-300 sm:rounded-2xl flex flex-wrap items-center gap-3">
+            <p id="draw_summary" class="grow basis-32 font-semibold" aria-live="polite"></p>
+            <button class="btn btn-primary btn-lg">{% if exists %}Refă meciurile{% else %}Creează meciurile{% endif %}</button>
+        </div>
+    </form>
+</main>
+
+{% if day.is_doubles() %}
+<dialog id="team_dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="team_title">
+    <form id="team_form" class="modal-box flex flex-col gap-4">
+        <h3 id="team_title" class="text-lg font-bold"></h3>
+        {{ pickers::picker("player_1", "Jucător 1", true) }}
+        {{ pickers::picker("player_2", "Jucător 2", !day.has_drawn_teams()) }}
+        <label class="floating-label">
+            <span>Nume echipă (opțional)</span>
+            <input name="team_name" type="text" class="input w-full" maxlength="24" placeholder="Nume echipă (opțional)" autocomplete="off">
+        </label>
+        {{ pickers::team_mp() }}
+        <p id="team_error" class="alert alert-error empty:hidden" role="alert"></p>
+        <div class="modal-action mt-0">
+            <button type="button" id="team_remove" class="btn btn-ghost text-error mr-auto">Șterge</button>
+            <button type="button" class="btn" onclick="team_dialog.close()">Renunță</button>
+            <button class="btn btn-primary">Salvează</button>
+        </div>
+    </form>
+    <form method="dialog" class="modal-backdrop">
+        <button>Închide</button>
+    </form>
+</dialog>
+{% endif %}
+
+<script>
+    (() => {
+        const form = document.getElementById('draw_form');
+        const fields = form.elements;
+        const list = document.getElementById('player_list');
+        const rows = () => [...list.children];
+        const isDoubles = {{ day.is_doubles() }};
+        const hasDrawnTeams = {{ day.has_drawn_teams() }};
+        const input = row => row.querySelector('input');
+        // At doubles, the name of each team and its players
+        const teams = new WeakMap();
+        const text = row => {
+            if (!isDoubles) return input(row).value.trim();
+            const { name, players } = teams.get(row);
+            return [name, players[0]?.name, players[1]?.name].map(part => part ?? '').join('\t');
+        };
+        const isAlone = row => isDoubles && teams.get(row).players.length === 1;
+        const isIncomplete = row => {
+            const { players } = teams.get(row);
+            return players.length < (hasDrawnTeams ? 1 : 2) || players.some(player => !player.known);
+        };
+        // The players of the teams that were drawn, so they can be drawn again
+        const drawn = new WeakMap();
+
+        function update() {
+            const hasBracket = fields.format.value === 'bracket';
+            // The disabled settings aren't sent, and they can't stop the form while they are hidden
+            bracket_settings.disabled = bracket_settings.hidden = !hasBracket;
+
+            const filled = rows().filter(text);
+            const count = filled.length;
+            player_count.textContent = count;
+            fields.players.value = filled.map(text).join('\n');
+            fields.user_ids.value = filled.map(row => row.dataset.userId).join('\n');
+
+            const groups = hasBracket ? Number(fields.groups.value) : 1;
+            const sizes = {};
+            let total = 0;
+            for (const row of rows()) {
+                const seed = filled.indexOf(row);
+                row.querySelector('.player-seed').textContent = seed < 0 ? '' : seed + 1;
+                const badge = row.querySelector('.player-group');
+                badge.textContent = '';
+                if (seed < 0 || groups < 1) continue;
+
+                // The same order as snake_group on the server
+                const column = seed % groups;
+                const group = Math.floor(seed / groups) % 2 ? groups - 1 - column : column;
+                if (hasBracket) badge.textContent = String.fromCharCode(65 + group);
+                // Everyone plays the ones that are already in the group
+                total += sizes[group] ??= 0;
+                sizes[group]++;
+            }
+            if (hasBracket) {
+                const entrants = groups * Number(fields.qualifiers.value);
+                total += Math.max(entrants - 1, 0) + (fields.third_place.checked && entrants >= 4 ? 1 : 0);
+            }
+            if (isDoubles) {
+                const incomplete = filled.filter(isIncomplete).length;
+                const alone = filled.filter(isAlone).length;
+                const players = alone + 2 * filled.filter(row => drawn.has(row)).length;
+                if (hasDrawnTeams) {
+                    const odd = players % 2 === 1;
+                    pairing.hidden = players < 2;
+                    alone_count.textContent = players;
+                    pairing_hint.textContent = odd
+                        ? 'Numărul este impar. Adaugă sau elimină un jucător.'
+                        : 'Echilibrat: unul din jumătatea mai bună după MP, cu unul din cealaltă.';
+                    pairing.querySelectorAll('button').forEach(button => button.disabled = odd);
+                }
+                if (incomplete) {
+                    draw_summary.textContent = `${incomplete} de completat`;
+                    return;
+                }
+                if (alone) {
+                    draw_summary.textContent = `${alone} fără pereche`;
+                    return;
+                }
+            }
+            draw_summary.textContent = count < 2 ? 'Adaugă participanți' : `${total} ${total === 1 ? 'meci' : 'meciuri'}`;
+        }
+
+        function createRow(value) {
+            const row = document.getElementById('player_row').content.cloneNode(true).firstElementChild;
+            if (isDoubles) setTeam(row, value);
+            else input(row).value = value;
+            return row;
+        }
+
+        function setTeam(row, team) {
+            teams.set(row, team);
+            const mp = averageMp(team.players);
+            row.dataset.mp = mp ?? '';
+            row.querySelector('.team-name').textContent = team.name;
+            row.querySelector('.team-mp').textContent = team.players.length ? mp?.toFixed(2) ?? 'Fără MP' : '';
+            const lines = team.players.map(player => {
+                const line = document.createElement('span');
+                line.className = `block wrap-break-word ${player.known ? '' : 'text-error'}`;
+                line.textContent = player.known ? `${player.name} · ${formatMp(player.mp)}` : `${player.name} nu este în baza de date`;
+                return line;
+            });
+            if (team.players.length < 2) {
+                const missing = document.createElement('span');
+                missing.className = `block ${hasDrawnTeams && team.players.length ? 'text-base-content/60' : 'text-error'}`;
+                missing.textContent = team.players.length ? 'Fără pereche' : 'Alege jucătorii';
+                lines.push(missing);
+            }
+            row.querySelector('.team-players').replaceChildren(...lines);
+        }
+
+        async function loadMp() {
+            update();
+            const asked = rows()
+                .map(row => ({ row, name: text(row) }))
+                .filter(({ name }) => name);
+            const { players, user_ids } = fields;
+            const body = new URLSearchParams({ players: players.value, user_ids: user_ids.value });
+            const response = await fetch('/admin/tournaments/{{ day.date.to_iso() }}/mp', { method: 'POST', body });
+            const found = await response.json();
+            asked.forEach(({ row, name }, index) => {
+                if (text(row) === name) setMp(row, found[index]?.mp, found[index]?.label ?? 'Fără MP');
+            });
+        }
+
+        function setMp(row, mp, label) {
+            row.dataset.mp = mp ?? '';
+            row.querySelector('.player-mp').textContent = label;
+        }
+
+        window.sortPlayers = async () => {
+            if (!isDoubles) await loadMp().catch(console.error);
+            const mp = row => row.dataset.mp === '' ? -Infinity : Number(row.dataset.mp);
+            const order = rows().map(row => ({ row, mp: mp(row) }));
+            order.sort((a, b) => a.mp === b.mp ? 0 : b.mp - a.mp);
+            list.append(...order.map(({ row }) => row));
+            update();
+        };
+
+        window.step = (button, by) => {
+            const input = button.parentElement.querySelector('input');
+            input.value = Math.min(Math.max(Number(input.value) + by, input.min), input.max);
+            update();
+        };
+
+        window.addPlayer = () => {
+            if (isDoubles) return openTeam(null);
+            const row = createRow('');
+            list.append(row);
+            input(row).focus();
+        };
+
+        function shuffle(items) {
+            for (let i = items.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [items[i], items[j]] = [items[j], items[i]];
+            }
+            return items;
+        }
+
+        // Teams that were already known stay together
+        window.drawTeams = async balanced => {
+            const players = rows().flatMap(row => drawn.get(row) ?? (isAlone(row) ? teams.get(row).players : []));
+            if (players.length < 2 || players.length % 2) return;
+
+            shuffle(players);
+            if (balanced) players.sort((a, b) => (b.mp ?? -1) - (a.mp ?? -1));
+            const half = players.length / 2;
+            const partners = shuffle(players.splice(half));
+            rows().filter(row => drawn.has(row) || isAlone(row)).forEach(row => row.remove());
+            players.forEach((player, index) => {
+                const row = createRow({ name: '', players: [player, partners[index]] });
+                drawn.set(row, [player, partners[index]]);
+                list.append(row);
+            });
+            await sortPlayers();
+        };
+
+        window.shufflePlayers = () => {
+            list.append(...shuffle(rows()));
+            update();
+        };
+
+        list.addEventListener('click', e => {
+            const opened = e.target.closest('.team-open');
+            if (opened) return openTeam(opened.closest('li'));
+            if (!e.target.closest('.player-remove')) return;
+            e.target.closest('li').remove();
+            update();
+        });
+
+        // Only the other rows are moved in the page, so the dragged one keeps receiving the pointer
+        list.addEventListener('pointerdown', e => {
+            const handle = e.target.closest('.player-handle');
+            if (!handle || e.button !== 0) return;
+            const row = handle.closest('li');
+            handle.setPointerCapture(e.pointerId);
+            row.classList.add('player-dragged');
+
+            const move = ({ clientY }) => {
+                if (clientY < 80) window.scrollBy(0, -12);
+                else if (clientY > window.innerHeight - 80) window.scrollBy(0, 12);
+
+                for (let other = row.previousElementSibling; other; other = row.previousElementSibling) {
+                    const box = other.getBoundingClientRect();
+                    if (clientY > box.top + box.height / 2) break;
+                    row.after(other);
+                }
+                for (let other = row.nextElementSibling; other; other = row.nextElementSibling) {
+                    const box = other.getBoundingClientRect();
+                    if (clientY < box.top + box.height / 2) break;
+                    row.before(other);
+                }
+                update();
+            };
+            handle.addEventListener('pointermove', move);
+            handle.addEventListener('lostpointercapture', () => {
+                handle.removeEventListener('pointermove', move);
+                row.classList.remove('player-dragged');
+            }, { once: true });
+        });
+
+        list.addEventListener('keydown', e => {
+            const row = e.target.closest('li');
+            if (e.target.closest('.player-handle') && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+                e.preventDefault();
+                if (e.key === 'ArrowUp') row.previousElementSibling?.before(row);
+                else row.nextElementSibling?.after(row);
+                e.target.focus();
+                update();
+            } else if (e.target.matches('input') && e.key === 'Enter') {
+                e.preventDefault();
+                const all = [...list.querySelectorAll('input')];
+                const next = all[all.indexOf(e.target) + 1];
+                if (next) next.focus();
+                else if (e.target.value.trim()) addPlayer();
+            }
+        });
+
+        // A pasted list becomes one row for each line
+        list.addEventListener('paste', e => {
+            const lines = e.clipboardData.getData('text').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+            if (lines.length < 2) return;
+            e.preventDefault();
+            const row = e.target.closest('li');
+            row.after(...lines.map(line => createRow(line)));
+            if (!text(row)) row.remove();
+            loadMp().catch(console.error);
+        });
+
+        // An emptied row is used for someone else
+        list.addEventListener('input', e => {
+            const row = e.target.closest('li');
+            if (!text(row)) row.dataset.userId = '';
+            setMp(row, null, '');
+        });
+        list.addEventListener('change', () => loadMp().catch(console.error));
+        form.addEventListener('input', update);
+
+        if (isDoubles) {
+            const pickers = [...team_form.querySelectorAll('.player-picker')];
+            let edited = null;
+
+            window.openTeam = row => {
+                edited = row;
+                const { name, players } = row ? teams.get(row) : { name: '', players: [] };
+                team_title.textContent = row ? 'Modifică echipa' : 'Adaugă';
+                team_remove.hidden = !row;
+                team_error.textContent = '';
+                team_form.elements.team_name.value = name;
+                pickers.forEach((picker, index) => setPlayer(picker, players[index] ?? null));
+                team_dialog.showModal();
+                const first = pickers.find(picker => !pickedPlayer(picker)?.known) ?? pickers[0];
+                first.querySelector('input').select();
+            };
+
+            team_form.addEventListener('submit', e => {
+                e.preventDefault();
+                const name = team_form.elements.team_name.value.trim();
+                const players = pickers.map(pickedPlayer).filter(Boolean);
+                const taken = [
+                    ...rows().filter(row => row !== edited).flatMap(row => teams.get(row).players),
+                    ...players.slice(1),
+                ].map(player => player.name.toLowerCase());
+                const twice = players.find((player, index) => taken.slice(0, index ? -1 : undefined).includes(player.name.toLowerCase()));
+                if (twice) {
+                    team_error.textContent = `${twice.name} este deja într-o echipă`;
+                    return;
+                }
+                const old = edited && teams.get(edited).players.map(player => player.name).join('\t');
+                const team = { name, players };
+                if (edited) {
+                    // A team changed by hand isn't drawn again, but its name doesn't matter
+                    if (old !== players.map(player => player.name).join('\t')) drawn.delete(edited);
+                    setTeam(edited, team);
+                } else {
+                    list.append(createRow(team));
+                }
+                team_dialog.close();
+                update();
+            });
+            team_remove.addEventListener('click', () => {
+                edited.remove();
+                team_dialog.close();
+                update();
+            });
+            form.addEventListener('submit', e => {
+                const incomplete = rows().find(isIncomplete);
+                if (!incomplete) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                openTeam(incomplete);
+            }, true);
+
+            for (const row of rows()) {
+                const players = [...row.querySelectorAll('data')]
+                    .filter(player => player.value)
+                    .map(({ value, dataset }) => ({ name: value, mp: dataset.mp ? Number(dataset.mp) : null, known: 'known' in dataset }));
+                setTeam(row, { name: row.dataset.name, players });
+            }
+        }
+        update();
+    })();
+</script>
+{% endblock %}

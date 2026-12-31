@@ -55,6 +55,14 @@
     --font-mono: var(--font-sans);
 }
 
+@utility no-spinner {
+    appearance: textfield;
+
+    &::-webkit-inner-spin-button {
+        appearance: none;
+    }
+}
+
 @layer components {
     /* Animates in every browser: daisyUI's <details> collapse needs interpolate-size for its height,
        and its checkbox variant jumps halfway because min-height changes discretely */
@@ -292,6 +300,12 @@
     .calendar-day-other {
         @apply bg-transparent opacity-40 hover:bg-base-100;
     }
+    .player-row {
+        @apply flex items-center gap-1 rounded-xl bg-base-100 pr-1;
+    }
+    .player-dragged {
+        @apply ring-2 ring-primary;
+    }
     .player-picker {
         @apply flex flex-col gap-1;
     }
@@ -307,6 +321,168 @@
         > [role="option"] {
             @apply cursor-pointer hover:bg-base-300 aria-selected:bg-base-300;
         }
+    }
+    .player-handle {
+        @apply flex items-center justify-center size-11 shrink-0 cursor-grab active:cursor-grabbing
+               touch-none select-none text-base-content/60;
+    }
+    .choice-row {
+        @apply grid grid-flow-col auto-cols-fr gap-1 p-1 rounded-xl bg-base-100;
+
+        > label {
+            @apply flex items-center justify-center h-11 rounded-lg font-semibold cursor-pointer transition-colors
+                   hover:bg-base-300 has-checked:bg-primary has-checked:text-primary-content
+                   has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-base-content;
+        }
+    }
+    /* The first places are gold, silver and bronze */
+    .place {
+        @apply inline-grid place-items-center size-7 shrink-0 rounded-full font-bold bg-base-content/10;
+    }
+    .place-1 {
+        @apply bg-amber-400 text-amber-950;
+    }
+    .place-2 {
+        @apply bg-slate-300 text-slate-900;
+    }
+    .place-3 {
+        @apply bg-amber-700 text-amber-50;
+    }
+    .ranking-row {
+        @apply flex items-center gap-3 px-4 py-2.5 border-t border-base-content/10 first:bg-amber-400/15;
+    }
+    .group-title {
+        @apply flex flex-wrap items-center gap-2 px-4 py-2.5 text-lg font-bold text-primary-content;
+        background-color: var(--group, var(--color-primary));
+    }
+    .matches-summary {
+        @apply w-fit py-2 font-semibold cursor-pointer text-base-content/80 hover:text-base-content;
+    }
+    .match-card {
+        @apply w-full rounded-xl bg-base-200 px-3 py-2.5 flex flex-col gap-1.5 text-left text-sm;
+    }
+    .match-card-editable {
+        @apply cursor-pointer transition-colors hover:bg-base-300 active:bg-base-300;
+    }
+    /* A dot with the color of the group */
+    .match-label {
+        @apply flex items-center gap-1.5 text-xs text-base-content/70 before:size-2 before:rounded-full before:bg-(--group);
+    }
+    .match-side {
+        @apply flex items-center gap-2 min-h-6;
+    }
+    .match-score {
+        @apply grid place-items-center h-6 min-w-7 px-1 rounded-md font-mono font-bold bg-base-content/10;
+    }
+    .match-won {
+        @apply font-bold;
+
+        .match-score {
+            @apply bg-success text-success-content;
+        }
+    }
+    .match-lost {
+        @apply text-base-content/60;
+    }
+    /* The names stay visible while the results are scrolled */
+    .results-grid {
+        th, td {
+            @apply px-2 text-center text-nowrap font-mono;
+        }
+        th:nth-child(2), td:nth-child(2) {
+            @apply sticky left-0 z-1 bg-base-200 min-w-32 max-w-40 sm:max-w-none text-left text-wrap;
+        }
+    }
+    .row-qualifies > td:first-child {
+        box-shadow: inset 4px 0 var(--color-success);
+    }
+    /* Players with the same wins, and the matches between them. The colors are the ones from the
+       organizer's Excel */
+    .tie-1 { --tie: rgb(102 255 178); }
+    .tie-2 { --tie: rgb(255 242 117); }
+    .tie-3 { --tie: rgb(135 206 250); }
+    .tie-4 { --tie: rgb(255 179 186); }
+    .tie-5 { --tie: rgb(216 191 216); }
+    .tied-wins {
+        @apply text-slate-900;
+        background-color: var(--tie);
+    }
+    .tied-match {
+        background-color: color-mix(in oklab, var(--tie) 20%, var(--color-base-200));
+    }
+    .result-cell {
+        @apply w-full min-w-11 h-11 cursor-pointer hover:bg-base-content/10;
+    }
+    /* Room for the names on the left and for the panel at the bottom, when a match is scrolled to */
+    .result-cell,
+    .match-card-editable {
+        scroll-margin: 5rem 0.5rem 20rem 10rem;
+    }
+    /* Below the matches, or at the bottom of the screen while they are longer */
+    .score-slot {
+        @apply sticky bottom-0 z-2 empty:hidden;
+    }
+    .score-panel {
+        @apply flex flex-col gap-2 m-2 p-3 max-w-xl rounded-2xl border-2 border-amber-400 bg-base-100 shadow-lg outline-none;
+
+        &[hidden] {
+            @apply hidden;
+        }
+    }
+    .score-row {
+        @apply grid grid-flow-col auto-cols-fr gap-2;
+
+        .btn {
+            @apply h-11 px-1 font-mono text-base;
+        }
+        .btn[hidden] {
+            @apply hidden;
+        }
+        .btn[aria-pressed="true"] {
+            @apply outline-3! outline-offset-1! outline-amber-400!;
+        }
+    }
+    .score-row-other .btn {
+        @apply text-sm whitespace-nowrap;
+    }
+    .result-won {
+        @apply font-bold text-success;
+    }
+    .result-lost {
+        @apply text-error;
+    }
+    /* One row for each match of the first round, a later match is centered on the rows that lead to it */
+    .bracket {
+        @apply grid overflow-x-auto p-4 grid-flow-col auto-cols-[minmax(10.5rem,20rem)] sm:auto-cols-[minmax(12rem,20rem)];
+        --bracket-gap: 1.5rem;
+        column-gap: var(--bracket-gap);
+    }
+    .surface-card .match-card {
+        @apply bg-base-100;
+    }
+    .bracket-cell {
+        @apply relative flex items-center py-1.5;
+    }
+    /* From the middle of a match to the edge it shares with its pair */
+    .bracket-down::after,
+    .bracket-up::after {
+        @apply absolute border-base-content/25 border-r-2;
+        content: "";
+        left: 100%;
+        width: calc(var(--bracket-gap) / 2);
+        height: 50%;
+    }
+    .bracket-down::after {
+        @apply top-1/2 border-t-2 rounded-tr-lg;
+    }
+    .bracket-up::after {
+        @apply bottom-1/2 border-b-2 rounded-br-lg;
+    }
+    .bracket-in::before {
+        @apply absolute top-1/2 border-t-2 border-base-content/25;
+        content: "";
+        right: 100%;
+        width: calc(var(--bracket-gap) / 2);
     }
     .name-detail {
         @apply block text-xs font-normal opacity-75 wrap-break-word;

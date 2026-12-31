@@ -1,0 +1,40 @@
+{% macro side(player, side) %}
+<span class="match-side {% if let Some(side) = side %}{% if side.won %}match-won{% else if side.lost %}match-lost{% endif %}{% endif %}">
+    <span class="grow min-w-0">{% if let Some(player) = player %}<span class="block wrap-break-word">{{ player.main }}</span>{% else %}<span class="text-base-content/40">Urmează</span>{% endif %}</span>
+    {% if let Some(side) = side %}<span class="match-score">{{ side.own }}</span>{% endif %}
+</span>
+{% endmacro %}
+
+{% macro sides(m) %}
+{% if let Some(label) = m.label %}
+<span class="match-label" style="--group: var(--color-{{ label.color }})">{{ label.text }}</span>
+{% endif %}
+{% if m.is_bye %}
+<span class="match-side"><span class="grow min-w-0">{% if let Some(player) = m.a.as_ref().or(m.b.as_ref()) %}{{ player.main }}{% endif %}</span>
+    <span class="text-xs text-base-content/60 shrink-0">trece direct</span></span>
+{% else if m.is_void %}
+<span class="match-side"><span class="grow min-w-0 text-base-content/60">Nu se joacă</span></span>
+{% else %}
+{{ side(m.a, m.side(true)) }}
+{{ side(m.b, m.side(false)) }}
+{% endif %}
+{% endmacro %}
+
+{% macro card(m, is_admin) %}
+{% if is_admin && let Some(a) = m.a && let Some(b) = m.b %}
+<button type="button" class="match-card match-card-editable" onclick="openScore(this)" data-match="{{ m.id }}"
+        data-player-a="{{ m.player_a.unwrap_or_default() }}" data-a="{{ a.main }}"
+        data-player-b="{{ m.player_b.unwrap_or_default() }}" data-b="{{ b.main }}"
+        data-result="{{ m.result }}" {% if m.has_later_result %}data-later{% endif %} {% if m.is_bracket %}data-bracket{% endif %}>
+    {{ sides(m) }}
+</button>
+{% else %}
+<div class="match-card">{{ sides(m) }}</div>
+{% endif %}
+{% endmacro %}
+
+{% macro cards(list, is_admin) %}
+<div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-2">
+    {% for m in list.iter() %}{{ card(m, is_admin) }}{% endfor %}
+</div>
+{% endmacro %}

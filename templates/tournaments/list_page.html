@@ -4,7 +4,7 @@
 {% block title %}Turnee ACSPA{% endblock %}
 {% block page_title %}Turnee{% endblock %}
 
-{% macro row(day, can_edit) %}
+{% macro row(day, winner, can_edit) %}
 <div class="flex flex-wrap items-center border-b border-base-content/5 last:border-b-0
             [&>.confirmation-prompt]:px-4 [&>.confirmation-prompt]:pb-4">
     <a href="/tournaments/{{ day.date.to_iso() }}" class="card-row py-4 md:py-5 border-b-0 grow basis-0 min-w-0 flex items-center gap-3">
@@ -12,6 +12,12 @@
             <p class="font-semibold wrap-break-word">{{ day.description }}</p>
             <p class="mt-1 text-sm text-base-content/60">{{ day.date.to_readable() }}, ora {{ day.start_time() }}
                 {%- if let Some(capacity) = day.capacity %} · {{ capacity }} locuri{% endif %}</p>
+            {% if let Some(winner) = winner %}
+            <p class="flex items-center gap-1.5 mt-1 text-amber-400 font-medium">
+                <span class="material-symbols-outlined text-base">trophy</span>
+                <span class="min-w-0 wrap-break-word">{{ winner.main }}</span>
+            </p>
+            {% endif %}
         </div>
         {% if !can_edit %}
         <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
@@ -25,7 +31,7 @@
         <button class="btn-icon-delete"
                 title="Șterge"
                 hx-confirm="Șterge turneul"
-                data-confirm-note="Se șterg definitiv și înscrierile la turneu."
+                data-confirm-note="Se șterg definitiv și înscrierile, meciurile și rezultatele."
                 hx-delete="/admin/tournaments/{{ day.date.to_iso() }}"
                 hx-swap="none">
             <span class="material-symbols-outlined">delete</span>
@@ -45,7 +51,7 @@
             {{ empty_state::with_subtitle("event_busy", "Nu este programat niciun turneu", "Turneele programate vor apărea aici.") }}
             {% else %}
             <div class="surface-card overflow-hidden">
-                {% for day in upcoming %}{{ row(day, user.admin_panel_access) }}{% endfor %}
+                {% for day in upcoming %}{{ row(day, None::<Name>, user.admin_panel_access) }}{% endfor %}
             </div>
             {% endif %}
         </div>
@@ -64,7 +70,7 @@
                         <span class="grow text-sm text-base-content/60">{{ days.len() }} {% if days.len() == 1 %}turneu{% else %}turnee{% endif %}</span>
                         <span class="material-symbols-outlined text-base-content/50 transition-transform group-open:rotate-180">expand_more</span>
                     </summary>
-                    {% for day in days %}{{ row(day, false) }}{% endfor %}
+                    {% for (day, winner) in days %}{{ row(day, winner, false) }}{% endfor %}
                 </details>
                 {% endfor %}
             </div>

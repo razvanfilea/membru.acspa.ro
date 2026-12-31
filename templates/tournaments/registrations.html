@@ -2,10 +2,16 @@
 {% import "components/section_header.html" as section %}
 {% import "components/empty_state.html" as empty_state %}
 {% if registrations.is_empty() %}
+{% if is_past %}
+{{ empty_state::with_subtitle("groups", "Nu există înscriși", "Nimeni nu s-a înscris la acest turneu.") }}
+{% else %}
 {{ empty_state::with_subtitle("groups", "Nu există înscriși", "Participanții apar aici după ce se înscriu la turneu.") }}
+{% endif %}
 {% else %}
 <section class="surface-card">
-    {% call section::header("groups", "primary", "Înscriși", "În ordinea înscrierii") %}
+    {% decl subtitle %}
+    {% if is_past %}{% let subtitle = "În ordinea înscrierii" %}{% else %}{% let subtitle = "Meciurile apar după tragerea la sorți" %}{% endif %}
+    {% call section::header("groups", "primary", "Înscriși", subtitle) %}
     <span class="badge badge-soft font-bold">{{ registrations.len() }}</span>
     {% endcall %}
     <ol class="p-4 grid sm:grid-cols-2 gap-x-6 gap-y-3">

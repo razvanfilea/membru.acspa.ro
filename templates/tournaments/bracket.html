@@ -1,0 +1,30 @@
+{% import "tournaments/match.html" as matches %}
+<section id="bracket{% if bracket.is_b %}_b{% endif %}" class="surface-card overflow-clip">
+    <h2 class="group-title" style="--group: var(--color-{{ bracket.label.color }})">
+        <span class="grow min-w-0">{{ bracket.label.text }}</span>
+        {% if is_admin %}
+        <button class="btn btn-sm btn-ghost text-current" hx-delete="/admin/tournaments/{{ date.to_iso() }}/bracket{% if bracket.is_b %}_b{% endif %}"
+                hx-target="#tournament" hx-swap="outerMorph"
+                hx-confirm="{% if draw.brackets.len() > 1 && !bracket.is_b %}Șterge tablourile{% else %}Șterge tabloul{% endif %}"
+                data-confirm-note="{% if bracket.is_b %}Tabloul B și rezultatele lui se șterg definitiv.{% else if draw.brackets.len() > 1 %}Tablourile A și B și rezultatele lor se șterg definitiv, iar turneul se întoarce la grupe.{% else %}Tabloul și rezultatele lui se șterg definitiv, iar turneul se întoarce la grupe.{% endif %}">
+            {% if draw.brackets.len() > 1 && !bracket.is_b %}Șterge tablourile{% else %}Șterge tabloul{% endif %}
+        </button>
+        {% endif %}
+    </h2>
+    <div class="bracket" tabindex="0" role="group" aria-label="{{ bracket.label.text }}">
+        {% for round in bracket.rounds %}
+        {% let column = loop.index %}
+        {% let is_first = loop.first %}
+        {% let is_last = loop.last %}
+        <h3 class="text-sm font-semibold text-base-content/70 h-8" style="grid-area: 1 / {{ column }}">{{ round.title }}</h3>
+        {% for m in round.matches %}
+        <div class="bracket-cell {% if !is_first %}bracket-in{% endif %} {% if !is_last %}{% if loop.index0 % 2 == 0 %}bracket-down{% else %}bracket-up{% endif %}{% endif %}"
+             style="grid-area: {{ m.row }} / {{ column }} / span {{ m.span }}">{{ matches::card(m.view, is_admin) }}</div>
+        {% endfor %}
+        {% endfor %}
+    </div>
+    {% if let Some(third_place) = bracket.third_place %}
+    <div class="p-4 pt-0 max-w-72">{{ matches::card(third_place, is_admin) }}</div>
+    {% endif %}
+    {% if is_admin %}<div class="score-slot" hx-morph-skip-children></div>{% endif %}
+</section>

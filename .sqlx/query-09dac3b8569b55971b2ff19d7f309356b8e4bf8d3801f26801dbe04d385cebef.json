@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select date, coalesce(nullif(description, ''), 'Turneu') as \"description!: String\",\n                slots_start_hour as start_hour, coalesce(slots_start_minute, 0) as \"start_minute!: i64\",\n                slot_capacity as capacity\n               from alternative_days where type = 'turneu' and date between $1 and $2 order by date desc",
+  "query": "select date, coalesce(nullif(description, ''), 'Turneu') as \"description!: String\",\n                slots_start_hour as start_hour, coalesce(slots_start_minute, 0) as \"start_minute!: i64\",\n                slot_capacity as capacity, tournament_format as \"format: TournamentFormat\"\n               from alternative_days where type = 'turneu' and date between $1 and $2 order by date desc",
   "describe": {
     "columns": [
       {
@@ -47,6 +47,17 @@
             "name": "slot_capacity"
           }
         }
+      },
+      {
+        "name": "format: TournamentFormat",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "alternative_days",
+            "name": "tournament_format"
+          }
+        }
       }
     ],
     "parameters": {
@@ -57,8 +68,9 @@
       null,
       false,
       null,
-      true
+      true,
+      false
     ]
   },
-  "hash": "f91e6536e5da01fb71cd306c007c4a037c49e4faaef84a839b5169963b3ba69d"
+  "hash": "09dac3b8569b55971b2ff19d7f309356b8e4bf8d3801f26801dbe04d385cebef"
 }

@@ -1,0 +1,94 @@
+{% import "tournaments/match.html" as matches %}
+{% import "tournaments/group.html" as groups %}
+{% import "tournaments/name.html" as names %}
+
+<div id="tournament" class="flex flex-col gap-4 md:gap-6"{% if let Some(draw) = draw %} data-sets-to-win="{{ draw.sets_to_win }}"{% endif %}>
+{% if let Some(draw) = draw %}
+    {% if !draw.ranking.is_empty() %}
+    <section id="ranking" class="surface-card overflow-hidden">
+        <h2 class="group-title"><span class="material-symbols-outlined">trophy</span> Clasament final</h2>
+        <ol>
+            {% for (place, name, wins) in draw.ranking %}
+            <li class="ranking-row">
+                <span class="place place-{{ place }}">{{ place }}</span>
+                <span class="grow min-w-0 font-semibold">{{ names::name(name) }}</span>
+                <span class="text-sm text-base-content/70 shrink-0">{{ wins }} {% if *wins == 1 %}victorie{% else %}victorii{% endif %}</span>
+            </li>
+            {% endfor %}
+        </ol>
+    </section>
+    {% else %}
+    <div id="progress" class="flex items-center gap-3">
+        <progress class="progress progress-success grow" value="{{ draw.played }}" max="{{ draw.total }}" aria-label="Meciuri jucate"></progress>
+        <p class="text-sm font-medium shrink-0">{{ draw.played }} din {{ draw.total }} meciuri{% if draw.awaits_bracket %} în grupe{% endif %}</p>
+    </div>
+    {% endif %}
+
+    {% if is_admin && draw.can_make_bracket %}
+    <section id="make_bracket" class="surface-card p-4 flex flex-wrap items-center gap-3">
+        <p class="grow basis-56 font-semibold">Grupele s-au terminat, calificații pot intra pe tablou.</p>
+        {% if draw.can_make_bracket_b %}
+        <button class="btn btn-soft max-sm:w-full" hx-post="/admin/tournaments/{{ date.to_iso() }}/bracket"
+                hx-vals='{"with_b": false}' hx-target="#tournament" hx-swap="outerMorph">Doar tabloul A</button>
+        {% endif %}
+        <button class="btn btn-primary max-sm:w-full" hx-post="/admin/tournaments/{{ date.to_iso() }}/bracket"
+                hx-vals='{"with_b": {{ draw.can_make_bracket_b }}}' hx-target="#tournament" hx-swap="outerMorph">
+            <span class="material-symbols-outlined">account_tree</span>
+            {% if draw.can_make_bracket_b %}Fă tablourile A și B{% else %}Fă tabloul{% endif %}
+        </button>
+    </section>
+    {% endif %}
+
+    {% if !draw.next.is_empty() %}
+    <section id="next" class="flex flex-col gap-2">
+        <h2 class="text-lg md:text-xl font-bold">Urmează</h2>
+        {{ matches::cards(draw.next, is_admin) }}
+        {% if !draw.later.is_empty() %}
+        <details id="later">
+            <summary class="matches-summary">Celelalte meciuri: {{ draw.later.len() }}</summary>
+            {{ matches::cards(draw.later, is_admin) }}
+        </details>
+        {% endif %}
+        {% if is_admin %}<div class="score-slot" hx-morph-skip-children></div>{% endif %}
+    </section>
+    {% endif %}
+
+    {% for bracket in draw.brackets %}
+    {% include "tournaments/bracket.html" %}
+    {% endfor %}
+
+    {% if is_admin && !draw.awaits_bracket && draw.can_make_bracket_b %}
+    <section id="make_bracket_b" class="surface-card p-4 flex flex-wrap items-center gap-3">
+        <p class="grow basis-56">Cei necalificați din grupe pot juca pe tabloul B.</p>
+        <button class="btn btn-soft max-sm:w-full" hx-post="/admin/tournaments/{{ date.to_iso() }}/bracket_b"
+                hx-target="#tournament" hx-swap="outerMorph">
+            <span class="material-symbols-outlined">account_tree</span>
+            Fă tabloul B
+        </button>
+    </section>
+    {% endif %}
+
+    {% for group in draw.groups %}
+    <section id="group_{{ loop.index }}" class="surface-card overflow-clip">
+        <h2 class="group-title" style="--group: var(--color-{{ group.label.color }})">{{ group.label.text }}</h2>
+        {{ groups::group(group, is_admin, !draw.brackets.is_empty(), date.to_iso(), is_doubles) }}
+    </section>
+    {% endfor %}
+
+    {% if !draw.finished.is_empty() %}
+    <details id="finished">
+        <summary class="matches-summary">Meciuri jucate: {{ draw.finished.len() }}</summary>
+        {{ matches::cards(draw.finished, is_admin) }}
+        {% if is_admin %}<div class="score-slot" hx-morph-skip-children></div>{% endif %}
+    </details>
+    {% endif %}
+{% else %}
+    {% if is_admin && !is_past %}
+    <a href="/admin/tournaments/{{ date.to_iso() }}/draw" class="btn btn-primary btn-lg">
+        <span class="material-symbols-outlined">play_arrow</span>
+        Pregătește meciurile
+    </a>
+    {% endif %}
+    {% include "tournaments/registrations.html" %}
+{% endif %}
+</div>

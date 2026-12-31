@@ -1,0 +1,290 @@
+{# Outside of the tournament, so a request isn't lost when the page is redrawn #}
+<form id="score_form" hx-post="/admin/tournaments/{{ day.date.to_iso() }}/result" hx-target="#tournament" hx-swap="outerMorph" hidden>
+    <input type="hidden" name="match_id">
+    <input type="hidden" name="player_a">
+    <input type="hidden" name="player_b">
+    <input type="hidden" name="old_result">
+    <input type="hidden" name="result">
+</form>
+<style id="score_selection"></style>
+
+{# Moved by the script to the slot of the section where a match is tapped #}
+<section id="score_panel" class="score-panel" aria-label="Scorul meciului" tabindex="-1" hidden>
+    <div class="flex items-start gap-2">
+        <p class="grow min-w-0 pt-1 font-semibold wrap-break-word"><span data-name></span> <span class="text-sm font-normal text-base-content/60">vs</span> <span data-name></span></p>
+        <button type="button" class="btn btn-sm btn-circle btn-ghost" aria-label="Închide" onclick="closeScore()">
+            <span class="material-symbols-outlined">close</span></button>
+    </div>
+    <p data-failed class="alert alert-error" role="alert" hidden>Scorul nu a fost salvat. Verifică conexiunea și încearcă din nou.</p>
+    <div data-scores class="flex flex-col gap-2">
+        <div class="score-row">
+            {% for lost in 0..4 %}<button type="button" class="btn btn-soft btn-success" data-won data-lost="{{ lost }}"></button>{% endfor %}
+            <button type="button" class="btn" aria-label="Meciul următor" data-forward><span class="material-symbols-outlined">arrow_forward</span></button>
+        </div>
+        <div class="score-row">
+            {% for won in 0..4 %}<button type="button" class="btn btn-soft btn-error" data-lost="{{ 3 - won }}"></button>{% endfor %}
+            <button type="button" class="btn" aria-label="Meciul anterior" data-back><span class="material-symbols-outlined">arrow_back</span></button>
+        </div>
+        <div class="score-row score-row-other">
+            <button type="button" class="btn btn-soft" data-walkover="own" title="Câștigă prin neprezentarea adversarului"></button>
+            <button type="button" class="btn btn-soft" data-walkover="other" title="Pierde prin neprezentare"></button>
+            <button type="button" class="btn btn-soft" data-result="0-0" title="Nu s-a jucat">0-0</button>
+            <button type="button" class="btn btn-soft text-error" data-result="" data-clear>Șterge</button>
+        </div>
+    </div>
+    <p data-bracket-hint class="text-xs text-base-content/70">La 0-0 niciunul nu merge mai departe.</p>
+    <p data-later-hint class="text-xs text-warning">Dacă se schimbă câștigătorul, rezultatele meciurilor următoare care depind de el se șterg.</p>
+    <div class="flex items-center gap-2 border-t border-base-content/10 pt-2">
+        <label class="flex items-center gap-2 min-h-11 px-1 font-semibold cursor-pointer shrink-0" title="După salvare trece la următorul meci de pe rând, apoi la rândul următor">
+            <input type="checkbox" class="checkbox checkbox-primary" autocomplete="off" data-auto-next>
+            Auto next
+        </label>
+        <p data-saved class="grow min-w-0 text-right text-xs text-base-content/60 wrap-break-word" role="status"></p>
+    </div>
+</section>
+
+<script>
+    (() => {
+        const form = document.getElementById('score_form');
+        const panel = document.getElementById('score_panel');
+        const selection = document.getElementById('score_selection');
+        const part = name => panel.querySelector(`[data-${name}]`);
+        const names = panel.querySelectorAll('[data-name]');
+        const scores = part('scores');
+        const forward = part('forward');
+        const back = part('back');
+        const autoNext = part('auto-next');
+
+        autoNext.checked = localStorage.getItem('autoNext') !== 'false';
+        autoNext.addEventListener('change', () => localStorage.setItem('autoNext', autoNext.checked));
+
+        // The open match: its section, and the player whose row it was tapped on in a group
+        let current = null;
+        // A match that already had a result was opened, so the rest of its row is checked too
+        let checkingRow = false;
+        let saving = false;
+        let failed = false;
+        let unplayedBefore = [];
+
+        // Every match has a card, even if it is in a closed list
+        const cardOf = id => document.querySelector(`.match-card[data-match="${id}"]`);
+        const cellsIn = area => [...document.querySelectorAll(`#${area} [data-cell]`)];
+        const cardsIn = area => [...document.querySelectorAll(`#${area} .match-card-editable`)];
+        const siblings = () => current.row ? cellsIn(current.area) : cardsIn(current.area);
+        const idOf = element => element.dataset.cell ?? element.dataset.match;
+        const unplayedIds = () => cardsIn('next').map(idOf);
+        const elementOf = id => siblings().find(element => idOf(element) === id && element.dataset.row === current.row);
+
+        // The result as seen by the player of the row, and as it is saved
+        const isFlipped = data => current.row === data.playerB;
+        function flip(result) {
+            if (result === 'wo-a') return 'wo-b';
+            if (result === 'wo-b') return 'wo-a';
+            return result.split('-').reverse().join('-');
+        }
+
+        function describe(result, sets) {
+            if (result === 'wo-a') return `${sets}-0 w.o.`;
+            if (result === 'wo-b') return `0-${sets} w.o.`;
+            return result;
+        }
+
+        const setsToWin = () => Number(document.getElementById('tournament').dataset.setsToWin);
+
+        function ignoreTaps() {
+            scores.inert = true;
+            setTimeout(() => scores.inert = saving, 300);
+        }
+
+        function render() {
+            const data = cardOf(current.id).dataset;
+            const flipped = isFlipped(data);
+            const sets = setsToWin();
+            form.elements.match_id.value = current.id;
+            form.elements.player_a.value = data.playerA;
+            form.elements.player_b.value = data.playerB;
+            form.elements.old_result.value = data.result;
+            names[0].textContent = flipped ? data.b : data.a;
+            names[1].textContent = flipped ? data.a : data.b;
+
+            for (const button of scores.querySelectorAll('[data-lost]')) {
+                const lost = Number(button.dataset.lost);
+                button.dataset.result = button.textContent = 'won' in button.dataset ? `${sets}-${lost}` : `${lost}-${sets}`;
+                button.hidden = lost >= sets;
+            }
+            for (const button of scores.querySelectorAll('[data-walkover]')) {
+                button.dataset.result = button.dataset.walkover === 'own' ? 'wo-a' : 'wo-b';
+                button.textContent = describe(button.dataset.result, sets);
+            }
+            const seen = flipped ? flip(data.result) : data.result;
+            for (const button of scores.querySelectorAll('[data-result]')) {
+                button.setAttribute('aria-pressed', seen !== '' && button.dataset.result === seen);
+            }
+            part('clear').disabled = !data.result;
+            part('bracket-hint').hidden = !('bracket' in data);
+            part('later-hint').hidden = !('later' in data);
+
+            const all = siblings();
+            back.disabled = !all[all.indexOf(elementOf(current.id)) - 1];
+            forward.disabled = !nextMatch();
+            select(data);
+        }
+
+        // Rules instead of classes, because the elements are redrawn on every change
+        function select(data) {
+            const area = `#${current.area}`;
+            if (!current.row) {
+                selection.textContent = `${area} [data-match="${current.id}"] { outline: 2px solid var(--color-amber-400); }`;
+                return;
+            }
+            const column = elementOf(current.id).closest('td').cellIndex + 1;
+            // Over the background, so the colors of the ties are still seen
+            const tint = percent => {
+                const color = `color-mix(in oklab, var(--color-amber-400) ${percent}%, transparent)`;
+                return `background-image: linear-gradient(${color}, ${color})`;
+            };
+            const rowOf = player => `${area} tr:has([data-row="${player}"])`;
+            selection.textContent = `
+                ${rowOf(current.row)} > td:has([data-row]), ${area} td:nth-child(${column}):has([data-row]) { ${tint(8)}; }
+                ${rowOf(data.playerA)} > td:nth-child(-n+2), ${rowOf(data.playerB)} > td:nth-child(-n+2) { ${tint(20)}; }
+                ${area} [data-row="${current.row}"][data-cell="${current.id}"] { ${tint(25)}; outline: 3px solid var(--color-amber-400); outline-offset: -3px; }`;
+        }
+
+        function open(element, checking = false) {
+            const section = element.closest('#tournament > [id]');
+            current = { id: idOf(element), row: element.dataset.row, area: section.id };
+            checkingRow = checking || cardOf(current.id).dataset.result !== '';
+            part('failed').hidden = true;
+            part('saved').textContent = '';
+            render();
+
+            const slot = section.querySelector('.score-slot');
+            if (panel.parentElement !== slot) slot.append(panel);
+            panel.hidden = false;
+            const list = element.closest('details');
+            if (list) list.open = true;
+            element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            if (current.row) {
+                // The panel is below the group when both fit on the screen
+                const covered = slot.previousElementSibling.getBoundingClientRect().bottom + slot.offsetHeight - window.innerHeight;
+                const room = element.getBoundingClientRect().top - 80;
+                if (covered > 0 && room > 0) window.scrollBy(0, Math.min(covered, room));
+            }
+            panel.focus({ preventScroll: true });
+        }
+
+        window.openScore = element => {
+            if (!saving) open(element);
+        };
+
+        window.closeScore = () => {
+            if (saving) return;
+            current = null;
+            selection.textContent = '';
+            panel.hidden = true;
+            form.after(panel);
+        };
+
+        // Someone else may have changed the match or the tournament
+        function refresh() {
+            if (!current || saving) return;
+            const data = cardOf(current.id)?.dataset;
+            if (!data || !elementOf(current.id) || !panel.isConnected) return closeScore();
+            const { player_a, player_b, old_result } = form.elements;
+            const changed = data.result !== old_result.value || data.playerA !== player_a.value || data.playerB !== player_b.value;
+            render();
+            if (changed) ignoreTaps();
+        }
+
+        function nextUnplayed() {
+            const unplayed = unplayedIds().filter(id => id !== current.id);
+            const before = unplayedBefore.includes(current.id) ? unplayedBefore : unplayedIds();
+            const after = before.slice(before.indexOf(current.id) + 1);
+            const id = after.find(id => unplayed.includes(id)) ?? unplayed[0];
+            if (!id) return;
+            const places = current.row
+                ? [`[data-cell="${id}"]`]
+                : [`#${current.area} .match-card[data-match="${id}"]`, `[id^="bracket"] .match-card[data-match="${id}"]`];
+            return [...places, `#next .match-card[data-match="${id}"]`]
+                .map(place => document.querySelector(place))
+                .find(Boolean);
+        }
+
+        // The rest of the row, then the next rows
+        function nextInGroup() {
+            const cells = siblings();
+            const index = cells.indexOf(elementOf(current.id));
+            const ids = new Set(unplayedIds());
+            ids.delete(current.id);
+            const unplayed = [...cells.slice(index + 1), ...cells.slice(0, index)].filter(cell => ids.has(idOf(cell)));
+            return unplayed.find(cell => cell.dataset.row === current.row) ?? unplayed[0];
+        }
+
+        // For the forward button and auto next: the next match without a result. After a correction
+        // the rest of the row is probably wrong too, so it goes on with that first, results included.
+        function nextMatch() {
+            const all = siblings();
+            const following = all[all.indexOf(elementOf(current.id)) + 1];
+            if (!current.row) return checkingRow ? following : nextUnplayed();
+            if (checkingRow && following?.dataset.row === current.row) return following;
+            return nextInGroup() ?? nextUnplayed() ?? (checkingRow ? following : undefined);
+        }
+
+        const openMatch = next => open(next, checkingRow && Boolean(current.row) && next.dataset.row === current.row);
+
+        function openNext() {
+            const { old_result, result } = form.elements;
+            const saved = cardOf(current.id)?.dataset;
+            if (!result.value || saved?.result !== result.value) return;
+
+            const message = `Salvat: ${saved.a} – ${saved.b} ${describe(saved.result, setsToWin())}`;
+            checkingRow ||= old_result.value !== '';
+            const next = autoNext.checked && (current.row || !checkingRow) && nextMatch();
+            if (next) openMatch(next);
+            part('saved').textContent = message;
+        }
+
+        scores.addEventListener('click', e => {
+            const button = e.target.closest('[data-result]');
+            if (!button || saving) return;
+            const data = cardOf(current.id).dataset;
+            const { result } = button.dataset;
+            form.elements.result.value = result && isFlipped(data) ? flip(result) : result;
+            part('failed').hidden = true;
+            unplayedBefore = unplayedIds();
+            saving = scores.inert = true;
+            failed = false;
+            form.requestSubmit();
+        });
+        forward.addEventListener('click', () => {
+            const next = !saving && nextMatch();
+            if (next) openMatch(next);
+        });
+        back.addEventListener('click', () => {
+            if (saving) return;
+            const all = siblings();
+            const previous = all[all.indexOf(elementOf(current.id)) - 1];
+            if (previous) open(previous);
+        });
+        panel.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeScore();
+        });
+
+        form.addEventListener('htmx:error', () => failed = true);
+        form.addEventListener('htmx:finally:request', ({ detail: { ctx } }) => {
+            saving = false;
+            if (failed || !ctx.response?.raw?.ok) part('failed').hidden = false;
+            else openNext();
+            refresh();
+            // A double tap must not reach the next match
+            ignoreTaps();
+        });
+        // The changes of the panel itself don't count, they would never end
+        const isOutside = ({ target }) => !panel.contains(target) && !target.classList.contains('score-slot');
+        new MutationObserver(changes => changes.some(isOutside) && refresh()).observe(document.querySelector('main'), {
+            subtree: true,
+            childList: true,
+            attributeFilter: ['data-result', 'data-player-a', 'data-player-b', 'data-later'],
+        });
+    })();
+</script>

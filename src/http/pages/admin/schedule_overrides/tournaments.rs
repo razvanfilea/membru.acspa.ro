@@ -3,7 +3,7 @@ use crate::http::error::{HttpError, HttpResult, OrBail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
     AlternativeDay, AlternativeDayType, DeletingRequest, NewAlternativeDay, add_alternative_day,
-    check_deletions, delete_alternative_day, ensure_not_past, get_alternative_day,
+    check_deletions, delete_alternative_day, ensure_not_past, get_alternative_day, tournament_draw,
     tournament_players,
 };
 use crate::http::response::hx_redirect;
@@ -32,6 +32,7 @@ pub fn router() -> Router<AppState> {
         .route("/edit/{date}", get(edit_tournament_page))
         .route("/edit/{date}", post(update_tournament))
         .route("/{date}", delete(delete_tournament))
+        .merge(tournament_draw::router())
         .merge(tournament_players::router())
 }
 
@@ -277,5 +278,6 @@ async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDa
     tx.commit().await?;
 
     let _ = state.reservation_notifier.send(());
+    let _ = state.tournament_notifier.send(());
     Ok(hx_redirect("/tournaments"))
 }

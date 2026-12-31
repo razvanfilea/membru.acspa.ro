@@ -1,0 +1,89 @@
+{% import "components/player_picker.html" as pickers %}
+
+{% macro group(group, is_admin, has_bracket, date, is_doubles) %}
+<div class="overflow-x-auto" tabindex="0" role="group" aria-label="Rezultatele grupei">
+    <table class="table results-grid">
+        <thead>
+        <tr>
+            <th>Nr.</th>
+            <th>Nume</th>
+            {% for _ in group.rows.iter() %}<th>{{ loop.index }}</th>{% endfor %}
+            <th>Victorii</th>
+            <th>Locul</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for row in group.rows.iter() %}
+        <tr class="{% if row.qualifies %}row-qualifies{% endif %} {% if let Some(color) = row.tie_color %}tie-{{ color }}{% endif %}">
+            <td class="text-base-content/60">{{ loop.index }}</td>
+            <td class="font-semibold"><span class="block wrap-break-word">{{ row.name.main }}</span>{% if row.withdrawn %}<span class="badge badge-xs badge-soft badge-error">retras</span>{% endif %}</td>
+            {% for cell in row.cells %}
+            {% match cell.played %}
+            {% when None %}<td class="bg-base-content/70"></td>
+            {% when Some((id, side)) %}
+            <td class="p-0! {% if cell.is_tied %}tied-match{% endif %} {% if let Some(side) = side %}{% if side.won %}result-won{% else if side.lost %}result-lost{% endif %}{% endif %}">
+                {% if is_admin %}<button type="button" class="result-cell" aria-label="Scrie scorul" data-row="{{ row.player_id }}" data-cell="{{ id }}" onclick="openScore(this)">{% endif %}
+                {% if let Some(side) = side %}{{ side.own }}-{{ side.other }}{% else if is_admin %}<span class="text-base-content/25">+</span>{% endif %}
+                {% if is_admin %}</button>{% endif %}
+            </td>
+            {% endmatch %}
+            {% endfor %}
+            <td class="font-bold {% if row.tie_color.is_some() %}tied-wins{% endif %}">{{ row.wins }}</td>
+            <td>{% if let Some(place) = row.place %}<span class="place place-{{ place }}">{{ place }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if is_admin %}<div class="score-slot" hx-morph-skip-children></div>{% endif %}
+{% for tie in group.ties.iter() %}
+<div class="px-4 py-3 text-sm border-t border-base-content/10">
+    <p class="font-semibold">Egalitate, {% if tie.is_manual %}ordinea a fost aleasă de organizator:{% else %}decid meciurile dintre ei:{% endif %}</p>
+    <ul>
+        {% for (name, direct, in_group) in tie.rows.iter() %}
+        <li class="flex items-center gap-2 min-h-8">
+            <span>{{ name.main }}: <b>{{ direct.won }} V</b>, seturi {{ direct.sets_won }}-{{ direct.sets_lost }}, în grupă {{ in_group.sets_won }}-{{ in_group.sets_lost }}</span>
+            {% if is_admin && !has_bracket && !loop.first %}
+            <button type="button" class="btn btn-xs btn-soft" hx-post="/admin/tournaments/{{ date }}/tie" hx-vals='{"player_id": {{ direct.player }}}'
+                    hx-target="#tournament" hx-swap="outerMorph" aria-label="Mută mai sus: {{ name.main }}">
+                <span class="material-symbols-outlined text-base">arrow_upward</span></button>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endfor %}
+{% if is_admin %}
+<details id="players_{{ group.group_no }}" class="px-4 py-1 border-t border-base-content/10">
+    <summary class="matches-summary text-sm">A întârziat sau se retrage cineva?</summary>
+    {% if !has_bracket && is_doubles %}
+    <form class="grid sm:grid-cols-2 gap-2 w-full max-w-md py-2" hx-on:htmx:after:request="this.reset()" hx-post="/admin/tournaments/{{ date }}/player" hx-target="#tournament" hx-swap="outerMorph">
+        <input type="hidden" name="group_no" value="{{ group.group_no }}">
+        {{ pickers::picker("player_1", "Jucător 1", true) }}
+        {{ pickers::picker("player_2", "Jucător 2", true) }}
+        <input type="text" name="name" class="input w-full" placeholder="Nume echipă (opțional)" aria-label="Nume echipă" maxlength="24" autocomplete="off">
+        <button class="btn btn-primary">Adaugă echipa</button>
+    </form>
+    {% else if !has_bracket %}
+    <form class="join w-full max-w-md py-2" hx-on:htmx:after:request="this.reset()" hx-post="/admin/tournaments/{{ date }}/player" hx-target="#tournament" hx-swap="outerMorph">
+        <input type="hidden" name="group_no" value="{{ group.group_no }}">
+        <input type="text" name="name" class="input join-item grow" placeholder="Numele celui care a întârziat" maxlength="100" required autocomplete="off">
+        <button class="btn btn-primary join-item">Adaugă</button>
+    </form>
+    {% endif %}
+    <ul class="pb-3">
+        {% for row in group.rows.iter() %}
+        <li class="flex flex-wrap items-center gap-x-3 gap-y-2 py-1 max-w-md">
+            <span class="flex-1 min-w-0 text-sm">{{ row.name.main }}</span>
+            <button type="button" class="btn btn-sm btn-soft {% if !row.withdrawn %}btn-error{% endif %}" hx-post="/admin/tournaments/{{ date }}/withdrawal"
+                    hx-vals='{"player_id": {{ row.player_id }}, "withdrawn": {{ !row.withdrawn }}}' hx-target="#tournament" hx-swap="outerMorph"
+                    {% if row.withdrawn %}hx-confirm="Confirmă revenirea" data-confirm-safe{% else %}hx-confirm="Confirmă retragerea"{% endif %}
+                    data-confirm-note="{% if row.withdrawn %}{% if has_bracket %}Rezultatele din grupe rămân. Meciurile de pe tablou pierdute prin neprezentare se joacă din nou, iar rezultatele care depind de ele se șterg.{% else %}Meciurile pierdute prin neprezentare se joacă din nou.{% endif %}{% else %}Meciurile jucate rămân, iar cele rămase sunt câștigate de adversari.{% endif %}">
+                {% if row.withdrawn %}Revine{% else %}Se retrage{% endif %}
+            </button>
+        </li>
+        {% endfor %}
+    </ul>
+</details>
+{% endif %}
+{% endmacro %}
