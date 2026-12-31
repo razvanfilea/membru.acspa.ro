@@ -1,5 +1,5 @@
 use crate::http::pages::notification_template::error_bubble_response;
-use axum::response::{IntoResponse, Response};
+use axum::response::{Html, IntoResponse, Response};
 use thiserror::Error;
 use tracing::error;
 
@@ -15,6 +15,9 @@ pub enum HttpError {
     Message(String),
     #[error("User not logged in")]
     Unauthorized,
+    /// Not a failure: the HTML of a prompt that has to be confirmed before anything is changed
+    #[error("Confirmation needed")]
+    Confirmation(String),
 }
 
 pub fn bail(msg: impl Into<String>) -> HttpError {
@@ -49,9 +52,12 @@ impl<T, E> OrBailWith<T, E> for Result<T, E> {
 
 impl IntoResponse for HttpError {
     fn into_response(self) -> Response {
-        error!("{self}");
+        if !matches!(self, HttpError::Confirmation(_)) {
+            error!("{self}");
+        }
         // The details are in the log, users get a Romanian message
         let message = match self {
+            HttpError::Confirmation(prompt) => return Html(prompt).into_response(),
             HttpError::Message(message) => message,
             // A missing id, e.g. an old link to a deleted member
             HttpError::Database(sqlx::Error::RowNotFound) => {

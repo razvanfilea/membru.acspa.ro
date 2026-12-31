@@ -1,9 +1,10 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, bail};
+use crate::http::error::{HttpError, HttpResult, OrBail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
-    AlternativeDay, AlternativeDayType, NewAlternativeDay, add_alternative_day,
-    delete_alternative_day, get_alternative_day, get_alternative_days, tournament_players,
+    AlternativeDay, AlternativeDayType, DeletingRequest, NewAlternativeDay, add_alternative_day,
+    check_deletions, delete_alternative_day, ensure_not_past, get_alternative_day,
+    get_alternative_days, tournament_players,
 };
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
@@ -15,10 +16,9 @@ use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Response};
+use axum::response::IntoResponse;
 use axum::routing::{delete, get, post};
 use axum::{Form, Router};
-use itertools::Itertools;
 use serde::Deserialize;
 use sqlx::{Error, SqliteConnection, SqliteExecutor, SqlitePool, query};
 use time::Date;
@@ -93,19 +93,8 @@ async fn new_tournament_page(auth_session: AuthSession) -> HttpResult {
     .try_into_response()
 }
 
-/// "1 rezervare", "5 rezervări", "20 de rezervări"
-fn count_label(count: i64) -> String {
-    let noun = match count {
-        1 => "rezervare",
-        2..20 => "rezervări",
-        _ => "de rezervări",
-    };
-    format!("{count} {noun}")
-}
-
 /// Updates the reservations after the tournament was changed inside `tx`.
-/// If that deletes a different number of them than was confirmed, it returns a confirmation prompt
-/// instead, and the caller must drop the transaction.
+/// Fails with a confirmation prompt if that deletes reservations and their number wasn't confirmed.
 async fn apply_to_reservations(
     tx: &mut SqliteConnection,
     state: &AppState,
@@ -113,38 +102,21 @@ async fn apply_to_reservations(
     old: &DayStructure,
     confirmed_deletions: Option<i64>,
     url: &str,
-) -> HttpResult<Option<Response>> {
-    #[derive(Template)]
-    #[template(path = "admin/tournaments/confirm_deletions.html")]
-    struct ConfirmDeletionsTemplate<'a> {
-        message: String,
-        total: i64,
-        total_label: String,
-        url: &'a str,
-    }
-
+) -> HttpResult<()> {
     let new = DayStructure::fetch_or_default(&mut *tx, date, &state.location).await?;
     let deleted = count_deleted_reservations(&mut *tx, &state.location, date, old, &new).await?;
-    let total = deleted.iter().map(|(_, count)| count).sum();
-
-    if total != 0 && confirmed_deletions != Some(total) {
-        let message = deleted
-            .iter()
-            .map(|(slot, count)| format!("{} de la ora {}", count_label(*count), slot.start_time()))
-            .join(", ");
-
-        return ConfirmDeletionsTemplate {
-            message,
-            total,
-            total_label: count_label(total),
-            url,
-        }
-        .try_into_response()
-        .map(Some);
-    }
+    let deleted: Vec<_> = deleted
+        .into_iter()
+        .map(|(slot, count)| (slot.start_time(), count))
+        .collect();
+    let request = DeletingRequest {
+        method: "post",
+        url,
+    };
+    check_deletions(request, &deleted, confirmed_deletions)?;
 
     reschedule_day(tx, &state.location, date, old, &new).await?;
-    Ok(None)
+    Ok(())
 }
 
 /// Teams are signed up by an admin, so they would use the admin's own weekly limit
@@ -173,9 +145,7 @@ async fn create_tournament(
 ) -> HttpResult {
     let date = *tournament.date;
 
-    if date < local_date() {
-        return Err(bail("Nu se pot modifica datele din trecut"));
-    }
+    ensure_not_past(date)?;
 
     let capacity = tournament
         .capacity
@@ -201,7 +171,7 @@ async fn create_tournament(
 
     add_alternative_day(&mut tx, day, AlternativeDayType::Tournament).await?;
 
-    if let Some(confirmation) = apply_to_reservations(
+    apply_to_reservations(
         &mut tx,
         &state,
         date,
@@ -209,10 +179,7 @@ async fn create_tournament(
         tournament.confirmed_deletions,
         "/admin/tournaments/new",
     )
-    .await?
-    {
-        return Ok(confirmation);
-    }
+    .await?;
 
     tx.commit().await?;
 
@@ -266,9 +233,7 @@ async fn update_tournament(
 ) -> HttpResult {
     let date = *date;
 
-    if date < local_date() {
-        return Err(bail("Nu se pot modifica datele din trecut"));
-    }
+    ensure_not_past(date)?;
 
     let capacity = updated
         .capacity
@@ -303,7 +268,7 @@ async fn update_tournament(
     .execute(&mut *tx)
     .await?;
 
-    if let Some(confirmation) = apply_to_reservations(
+    apply_to_reservations(
         &mut tx,
         &state,
         date,
@@ -311,10 +276,7 @@ async fn update_tournament(
         updated.confirmed_deletions,
         &format!("/admin/tournaments/edit/{}", date.to_iso()),
     )
-    .await?
-    {
-        return Ok(confirmation);
-    }
+    .await?;
 
     // The capacity may have been raised
     promote_waiting(
@@ -337,11 +299,15 @@ async fn update_tournament(
 async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDate>) -> HttpResult {
     let date = *date;
 
-    if date < local_date() {
-        return Err(bail("Nu se pot modifica datele din trecut"));
-    }
+    ensure_not_past(date)?;
 
-    delete_alternative_day(&state, date, AlternativeDayType::Tournament).await?;
+    let mut tx = state.write_pool.begin().await?;
+    let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
+    delete_alternative_day(&mut tx, date, AlternativeDayType::Tournament).await?;
+    let structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
+    reschedule_day(&mut tx, &state.location, date, &old_structure, &structure).await?;
+    tx.commit().await?;
+
     let _ = state.reservation_notifier.send(());
     Ok(().into_response())
 }

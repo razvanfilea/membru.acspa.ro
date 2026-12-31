@@ -1,16 +1,14 @@
 use crate::http::AppState;
-use crate::http::error::{HttpResult, bail};
-use crate::http::pages::admin::schedule_overrides::calendar::day_details_response;
+use crate::http::error::HttpResult;
+use crate::http::pages::admin::schedule_overrides::calendar::day_changed;
 use crate::http::pages::admin::schedule_overrides::{
-    AlternativeDay, AlternativeDayType, NewAlternativeDay, add_alternative_day,
-    delete_alternative_day, get_alternative_day,
+    AlternativeDay, AlternativeDayType, DeletingRequest, NewAlternativeDay, add_alternative_day,
+    delete_alternative_day, delete_reservations, ensure_not_past, get_alternative_day,
 };
 use crate::model::day_structure::HOLIDAY_SCHEDULE;
-use crate::model::user_reservation::UserReservation;
 use crate::tournament::TournamentFormat;
-use crate::utils::date_formats::IsoDate;
-use crate::utils::local_date;
-use axum::extract::{Path, State};
+use crate::utils::date_formats::{DateFormatExt, IsoDate};
+use axum::extract::{Path, Query, State};
 use axum::routing::{delete, put};
 use axum::{Form, Router};
 use serde::Deserialize;
@@ -34,6 +32,7 @@ pub(super) async fn get_holiday(
 struct NewHoliday {
     date: IsoDate,
     description: Option<String>,
+    confirmed_deletions: Option<i64>,
 }
 
 async fn create_holiday(
@@ -42,9 +41,7 @@ async fn create_holiday(
 ) -> HttpResult {
     let date = *new_day.date;
 
-    if date < local_date() {
-        return Err(bail("Nu se pot modifica datele din trecut"));
-    }
+    ensure_not_past(date)?;
 
     let schedule = HOLIDAY_SCHEDULE;
     let day = NewAlternativeDay {
@@ -61,7 +58,19 @@ async fn create_holiday(
 
     let mut tx = state.write_pool.begin().await?;
     add_alternative_day(&mut tx, day, AlternativeDayType::Holiday).await?;
-    UserReservation::delete_on_day(tx.as_mut(), date, None).await?;
+    let request = DeletingRequest {
+        method: "put",
+        url: "/admin/holiday",
+    };
+    delete_reservations(
+        &mut tx,
+        &state,
+        date,
+        None,
+        new_day.confirmed_deletions,
+        request,
+    )
+    .await?;
     tx.commit().await?;
 
     info!(
@@ -70,16 +79,40 @@ async fn create_holiday(
         new_day.description.clone().unwrap_or_default()
     );
 
-    day_details_response(state, date).await
+    day_changed(&state, "Ziua a fost marcată ca liberă")
 }
 
-async fn delete_holiday(State(state): State<AppState>, Path(date): Path<IsoDate>) -> HttpResult {
+#[derive(Deserialize)]
+struct DeleteHolidayQuery {
+    confirmed_deletions: Option<i64>,
+}
+
+async fn delete_holiday(
+    State(state): State<AppState>,
+    Path(date): Path<IsoDate>,
+    Query(query): Query<DeleteHolidayQuery>,
+) -> HttpResult {
     let date = *date;
 
-    if date < local_date() {
-        return Err(bail("Nu se pot modifica datele din trecut"));
-    }
+    ensure_not_past(date)?;
 
-    delete_alternative_day(&state, date, AlternativeDayType::Holiday).await?;
-    day_details_response(state, date).await
+    // The hours of a holiday are different, so its reservations have no place in the usual schedule
+    let mut tx = state.write_pool.begin().await?;
+    delete_alternative_day(&mut tx, date, AlternativeDayType::Holiday).await?;
+    let request = DeletingRequest {
+        method: "delete",
+        url: &format!("/admin/holiday/{}", date.to_iso()),
+    };
+    delete_reservations(
+        &mut tx,
+        &state,
+        date,
+        None,
+        query.confirmed_deletions,
+        request,
+    )
+    .await?;
+    tx.commit().await?;
+
+    day_changed(&state, "Ziua liberă a fost ștearsă")
 }

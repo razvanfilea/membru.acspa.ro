@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select r._rowid_ as 'rowid!', r.created_for 'name!', r.date, r.hour, r.as_guest, r.in_waiting, r.created_at, u.name as created_by\n            from reservations r\n            inner join users u on r.user_id = u.id\n            where r.created_for is not null and ($1 is null or r.date = $1)\n            order by r.date desc, r.hour, r.created_at desc",
+  "query": "select r._rowid_ as 'rowid!', r.created_for 'name!', r.date, r.hour, r.as_guest, r.in_waiting, r.created_at, u.name as created_by\n            from reservations r\n            inner join users u on r.user_id = u.id\n            where r.created_for is not null\n            order by r.date desc, r.hour, r.created_at desc",
   "describe": {
     "columns": [
       {
@@ -93,7 +93,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -106,5 +106,5 @@
       false
     ]
   },
-  "hash": "73397fcd5abd92bf72cc2d017e3eb862d1fde929555062a7c2c3c06d9b133f18"
+  "hash": "b83100dafd8e2a91bb7d5d78b2bb36990ec739966cf3799ad7306c7e11477ced"
 }

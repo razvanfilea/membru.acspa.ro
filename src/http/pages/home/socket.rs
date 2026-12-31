@@ -66,6 +66,8 @@ pub struct HoursTemplate<'a> {
     selected_date: Date,
     user: &'a User,
     enable_editing: bool,
+    /// Whether the day can be booked already, the admin calendar shows all of them
+    can_reserve: bool,
     /// Whether the user has member reservations left in that week
     has_member_reservations: bool,
 }
@@ -93,6 +95,8 @@ impl<'a> HoursTemplate<'a> {
                 selected_date,
                 user,
                 enable_editing,
+                can_reserve: enable_editing
+                    && clamp_date(selected_date, local_date()) == selected_date,
                 has_member_reservations,
             }
             .to_string(),

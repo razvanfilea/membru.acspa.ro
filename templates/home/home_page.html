@@ -86,14 +86,6 @@
         cell.setAttribute('aria-pressed', 'true');
     }
 
-    function askToCancel(button, templateId) {
-        const prompt = document.getElementById(templateId).content.cloneNode(true);
-        clearConfirmations();
-        const slot = button.closest('[id^="slot_"]').querySelector('.confirmation');
-        slot.append(prompt);
-        htmx.process(slot);
-    }
-
     function openHomeDay(date) {
         document.querySelector(`#home_calendar .calendar-day[data-date="${date}"]`)?.click();
         if (window.matchMedia('(width < 80rem)').matches) {

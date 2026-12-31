@@ -4,7 +4,7 @@
       hx-put="/admin/guests"
       hx-target="#errors-list"
       hx-swap="none"
-      hx-on:guests-changed="resetGuestForm(this)">
+      hx-on:guests-changed="closeGuestForm(this)">
     {{ caller() }}
 
     <div class="guest-name flex flex-col gap-1">
@@ -26,6 +26,9 @@
         Special
     </label>
 
-    <button type="submit" class="btn btn-success">Adaugă invitat</button>
+    <div class="flex items-center gap-2">
+        <button type="submit" class="btn-slot btn-primary px-3">Adaugă invitat</button>
+        <button type="button" class="btn-slot btn-outline px-3" onclick="closeGuestForm(this)">Renunță</button>
+    </div>
 </form>
 {% endmacro %}

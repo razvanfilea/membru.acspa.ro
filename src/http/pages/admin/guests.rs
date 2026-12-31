@@ -37,31 +37,30 @@ const MIN_GUEST_NAME_LEN: usize = 3;
 const MAX_GUEST_NAME_LEN: usize = 60;
 const MAX_TEAM_LEN: usize = 100;
 
-pub(super) struct GuestDto {
-    pub(super) rowid: i64,
-    pub(super) name: String,
-    pub(super) date: Date,
-    pub(super) hour: i64,
-    pub(super) as_guest: bool,
-    pub(super) in_waiting: bool,
-    pub(super) created_by: String,
-    pub(super) created_at: OffsetDateTime,
+struct GuestDto {
+    rowid: i64,
+    name: String,
+    date: Date,
+    hour: i64,
+    as_guest: bool,
+    in_waiting: bool,
+    created_by: String,
+    created_at: OffsetDateTime,
 }
 
 impl GuestDto {
-    pub(super) fn is_cancellable(&self) -> bool {
+    fn is_cancellable(&self) -> bool {
         is_guest_editable_at(self.date, local_time())
     }
 
-    pub(super) async fn fetch(pool: &SqlitePool, date: Option<Date>) -> sqlx::Result<Vec<Self>> {
+    async fn fetch(pool: &SqlitePool) -> sqlx::Result<Vec<Self>> {
         query_as!(
             GuestDto,
             r#"select r._rowid_ as 'rowid!', r.created_for 'name!', r.date, r.hour, r.as_guest, r.in_waiting, r.created_at, u.name as created_by
             from reservations r
             inner join users u on r.user_id = u.id
-            where r.created_for is not null and ($1 is null or r.date = $1)
-            order by r.date desc, r.hour, r.created_at desc"#,
-            date
+            where r.created_for is not null
+            order by r.date desc, r.hour, r.created_at desc"#
         )
         .fetch_all(pool)
         .await
@@ -85,7 +84,7 @@ async fn guests_page(State(state): State<AppState>, auth_session: AuthSession) -
 
     GuestsTemplate {
         user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
-        guests: GuestDto::fetch(&state.read_pool, None).await?,
+        guests: GuestDto::fetch(&state.read_pool).await?,
         current_date: local_date(),
     }
     .try_into_response()
@@ -93,7 +92,7 @@ async fn guests_page(State(state): State<AppState>, auth_session: AuthSession) -
 
 async fn guests_list(State(state): State<AppState>) -> HttpResult {
     GuestsListTemplate {
-        guests: GuestDto::fetch(&state.read_pool, None).await?,
+        guests: GuestDto::fetch(&state.read_pool).await?,
     }
     .try_into_response()
 }
@@ -123,7 +122,7 @@ fn is_guest_editable_at(date: Date, now: OffsetDateTime) -> bool {
     date >= now.date()
 }
 
-pub(super) async fn guest_hours(state: &AppState, date: Date) -> sqlx::Result<Vec<u8>> {
+async fn guest_hours(state: &AppState, date: Date) -> sqlx::Result<Vec<u8>> {
     if !is_guest_editable_at(date, local_time()) {
         return Ok(Vec::new());
     }

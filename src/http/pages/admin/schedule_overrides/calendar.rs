@@ -2,12 +2,12 @@ use crate::http::AppState;
 use crate::http::error::{HttpError, HttpResult, OrBail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::CalendarUrl;
-use crate::http::pages::admin::guests::{GuestDto, guest_hours};
 use crate::http::pages::admin::schedule_overrides::holidays::get_holiday;
 use crate::http::pages::admin::schedule_overrides::restrictions::get_restrictions_for_day;
 use crate::http::pages::admin::schedule_overrides::tournaments::get_tournament_day;
 use crate::http::pages::admin::schedule_overrides::{AlternativeDay, AlternativeDayType};
 use crate::http::pages::home::socket::HoursTemplate;
+use crate::http::response::hx_notify;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::DayStructure;
 use crate::model::restriction::Restriction;
@@ -18,8 +18,9 @@ use crate::utils::dates::DateRangeIter;
 use crate::utils::local_date;
 use askama::Template;
 use axum::Router;
-use axum::extract::{Path, Query, State};
-use axum::response::{IntoResponse, Redirect};
+use axum::extract::ws::{Message, WebSocket};
+use axum::extract::{Path, Query, State, WebSocketUpgrade};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use serde::Deserialize;
 use sqlx::{query, query_scalar};
@@ -29,6 +30,7 @@ use time::{Date, Duration, Month};
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(calendar_page_redirect))
+        .route("/ws", get(handle_ws))
         .route("/{year}/{month}", get(calendar_page))
         .route("/details/{date}", get(day_details_partial))
 }
@@ -54,57 +56,34 @@ pub(crate) struct DayEvents {
 }
 
 struct DayDetails {
-    today: Date,
     date: Date,
+    is_past: bool,
     holiday: Option<AlternativeDay>,
     tournament: Option<AlternativeDay>,
     restrictions: Vec<Restriction>,
     day_structure: DayStructure,
-    events: DayEvents,
-    reservations: String,
-    guests: Vec<GuestDto>,
-    /// Hours guests can still be added to
-    guest_hours: Vec<u8>,
+    hours: String,
     // Only needed for the copy to clipboard button
     tournament_participants: String,
 }
 
 impl DayDetails {
-    async fn fetch(state: &AppState, date: Date) -> HttpResult<Self> {
-        let holiday = get_holiday(&state.read_pool, date).await?;
+    async fn fetch(state: &AppState, date: Date, user: &User) -> HttpResult<Self> {
         let tournament = get_tournament_day(&state.read_pool, date).await?;
-        let restrictions = get_restrictions_for_day(&state.read_pool, date).await?;
-        let mut events = get_reservation_counts(state, date, date)
-            .await?
-            .remove(&date)
-            .unwrap_or_default();
-        events.has_holiday = holiday.is_some();
-        events.has_tournament = tournament.is_some();
-        events.has_restriction = !restrictions.is_empty();
-
-        let fake_user = User {
-            admin_panel_access: true,
-            ..Default::default()
-        };
-        let reservations = HoursTemplate::create_response(state, date, &fake_user, false)
-            .await
-            .unwrap_or_default();
-
-        let tournament_participants = get_tournament_participants(state, &tournament).await?;
+        let is_past = date < local_date();
 
         Ok(Self {
-            today: local_date(),
             date,
-            holiday,
-            tournament,
-            restrictions,
+            is_past,
+            holiday: get_holiday(&state.read_pool, date).await?,
+            restrictions: get_restrictions_for_day(&state.read_pool, date).await?,
             day_structure: DayStructure::fetch_or_default(&state.read_pool, date, &state.location)
                 .await?,
-            events,
-            reservations,
-            guests: GuestDto::fetch(&state.read_pool, Some(date)).await?,
-            guest_hours: guest_hours(state, date).await?,
-            tournament_participants,
+            hours: HoursTemplate::create_response(state, date, user, !is_past)
+                .await
+                .or_bail("Orele nu au putut fi încărcate")?,
+            tournament_participants: get_tournament_participants(state, &tournament).await?,
+            tournament,
         })
     }
 
@@ -116,12 +95,8 @@ impl DayDetails {
         !self.restrictions.iter().any(|r| r.hour == Some(hour))
     }
 
-    fn is_past_date(&self) -> bool {
-        self.date < self.today
-    }
-
     fn has_history(&self) -> bool {
-        is_within_history_retention(self.date, self.today)
+        is_within_history_retention(self.date, local_date())
     }
 
     fn weekday(&self) -> &'static str {
@@ -178,47 +153,61 @@ async fn calendar_page(
 
     let prev_month_date = month.previous_day().unwrap();
 
+    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
+
     CalendarTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        day: DayDetails::fetch(&state, selected_date, &user).await?,
+        user,
         current_date: today,
         month,
         calendar_days,
         day_markers,
-        day: DayDetails::fetch(&state, selected_date).await?,
         prev_month: (prev_month_date.year(), prev_month_date.month() as u8),
         next_month: (next_month_date.year(), next_month_date.month() as u8),
     }
     .try_into_response()
 }
 
-#[derive(Deserialize)]
-struct DayDetailsQuery {
-    /// Set when reloading the panel after a change made elsewhere, e.g. a guest
-    #[serde(default)]
-    changed: bool,
-}
-
 async fn day_details_partial(
     State(state): State<AppState>,
+    auth_session: AuthSession,
     Path(date): Path<IsoDate>,
-    Query(query): Query<DayDetailsQuery>,
 ) -> HttpResult {
+    #[derive(Template)]
+    #[template(path = "admin/calendar/day_details_partial.html")]
+    struct DayDetailsTemplate {
+        day: DayDetails,
+    }
+
+    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     DayDetailsTemplate {
-        current_date: local_date(),
-        day: DayDetails::fetch(&state, *date).await?,
-        update_cell: query.changed,
+        day: DayDetails::fetch(&state, *date, &user).await?,
     }
     .try_into_response()
 }
 
-#[derive(Template)]
-#[template(path = "admin/calendar/day_details_response.html")]
-struct DayDetailsTemplate {
-    current_date: Date,
-    day: DayDetails,
-    /// Re-render the day's calendar cell too, only after a change: replacing it on every selection
-    /// would drop the keyboard focus from the clicked cell
-    update_cell: bool,
+async fn handle_ws(State(state): State<AppState>, ws: WebSocketUpgrade) -> Response {
+    ws.on_upgrade(move |socket| handle_socket(socket, state))
+}
+
+/// Only says that something changed, the page then loads the month and the day that it shows
+async fn handle_socket(mut socket: WebSocket, state: AppState) {
+    let mut changes = state.reservation_notifier.subscribe();
+
+    loop {
+        tokio::select! {
+            changed = changes.changed() => {
+                if changed.is_err() || socket.send(Message::Text("changed".into())).await.is_err() {
+                    return;
+                }
+            }
+            message = socket.recv() => {
+                if !matches!(message, Some(Ok(_))) {
+                    return;
+                }
+            }
+        }
+    }
 }
 
 pub(crate) async fn get_day_markers(
@@ -317,13 +306,8 @@ async fn get_tournament_participants(
     Ok(participants.join("\n"))
 }
 
-/// Open home pages are told to reload the day's hours too
-pub(super) async fn day_details_response(state: AppState, date: Date) -> HttpResult {
+/// Tells the open pages to reload the day, and the form that changed it to close
+pub(super) fn day_changed(state: &AppState, message: &str) -> HttpResult {
     let _ = state.reservation_notifier.send(());
-    DayDetailsTemplate {
-        current_date: local_date(),
-        day: DayDetails::fetch(&state, date).await?,
-        update_cell: true,
-    }
-    .try_into_response()
+    Ok(([("HX-Trigger", "day-changed")], hx_notify(message)?).into_response())
 }

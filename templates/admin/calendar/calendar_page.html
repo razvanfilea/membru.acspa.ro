@@ -3,8 +3,8 @@
 {% block page_title %}Calendar{% endblock %}
 
 {% block content %}
-<main class="page-shell max-w-7xl">
-    <div class="flex flex-col xl:flex-row gap-4 md:gap-6">
+<main class="page-shell max-w-7xl" hx-ws:connect="/admin/calendar/ws">
+    <div id="calendar_page" class="flex flex-col xl:flex-row gap-4 md:gap-6">
 
         <section class="surface-card w-full xl:w-112 2xl:w-128 shrink-0 h-fit">
             <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-base-content/5">
@@ -32,7 +32,6 @@
                     {% endfor %}
                 </div>
 
-                {% let oob = false %}
                 {% let view_month = month.month() %}
                 <div class="grid grid-cols-7 gap-1 sm:gap-2">
                     {% for date in calendar_days %}
@@ -69,6 +68,45 @@
         document.querySelectorAll('.calendar-day[aria-pressed="true"]')
             .forEach(other => other.setAttribute('aria-pressed', 'false'));
         cell.setAttribute('aria-pressed', 'true');
+    }
+
+    // The page is loaded again for the day selected now, open prompts and forms stay
+    function refreshCalendar() {
+        const page = document.getElementById('calendar_page');
+        htmx.ajax('GET', selectedDayUrl(), { source: page, target: page, select: '#calendar_page', swap: 'outerMorph' });
+    }
+
+    function selectedDayUrl() {
+        return document.querySelector('.calendar-day[aria-pressed="true"]').getAttribute('hx-replace-url');
+    }
+
+    // Another day was picked while the page was loading
+    document.addEventListener('htmx:before:swap', (e) => {
+        const { sourceElement, request } = e.detail.ctx;
+        if (sourceElement.id !== 'calendar_page' || request.action === selectedDayUrl()) return;
+        e.preventDefault();
+        refreshCalendar();
+    });
+
+    document.addEventListener('htmx:ws:before:message:incoming', (e) => {
+        e.preventDefault();
+        refreshCalendar();
+    });
+
+    // Changes sent while the socket was down are lost
+    document.addEventListener('htmx:ws:after:connection', refreshCalendar);
+
+    function closeDayForm(form) {
+        form.reset();
+        clearConfirmations(form);
+        form.closest('.action-collapse').querySelector(':scope > input').checked = false;
+    }
+
+    async function copyParticipants(button) {
+        await navigator.clipboard.writeText(button.dataset.participants);
+        const label = button.querySelector('.grow');
+        label.textContent = 'Copiat';
+        setTimeout(() => label.textContent = 'Copiază participanții', 2000);
     }
 
     // Below xl the panel is under the grid, bring it into view after picking a day

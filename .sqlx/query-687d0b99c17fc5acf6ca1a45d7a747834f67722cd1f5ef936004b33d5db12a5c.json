@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "select hour as \"hour!: u8\", count(*) as \"count!: i64\" from reservations\n           where date = $1 and location = $2 and not cancelled\n           group by hour order by hour",
+  "describe": {
+    "columns": [
+      {
+        "name": "hour!: u8",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "hour"
+          }
+        }
+      },
+      {
+        "name": "count!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "687d0b99c17fc5acf6ca1a45d7a747834f67722cd1f5ef936004b33d5db12a5c"
+}

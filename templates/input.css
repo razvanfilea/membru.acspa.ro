@@ -47,11 +47,6 @@
     .font-mono {
         font-variant-numeric: tabular-nums;
     }
-
-    /* Tailwind's reset removes the browser's auto margin, which is what centers a popover */
-    [popover] {
-        margin: auto;
-    }
 }
 
 @theme {

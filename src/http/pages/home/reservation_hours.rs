@@ -19,6 +19,8 @@ pub struct Reservation {
 
     pub user_id: i64,
     pub created_for: Option<String>,
+    /// Who added the guest
+    pub added_by: Option<String>,
 }
 
 pub struct Reservations {
@@ -76,6 +78,8 @@ impl ReservationsSlot {
 pub struct ReservationHours {
     pub description: Option<String>,
     pub format: TournamentFormat,
+    /// One restriction for the whole day, instead of one for each hour
+    pub is_day_blocked: bool,
     pub hours: Vec<ReservationsSlot>,
 }
 
@@ -119,6 +123,7 @@ impl ReservationHours {
                     .collect(),
                 description: day_structure.description,
                 format: day_structure.format,
+                is_day_blocked: true,
             });
         }
 
@@ -178,6 +183,7 @@ impl ReservationHours {
                             as_guest: record.as_guest,
                             user_id: record.user_id,
                             created_for: record.created_for.clone(),
+                            added_by: record.created_for.is_some().then(|| record.name.clone()),
                         };
 
                         match record.cancelled {
@@ -204,6 +210,7 @@ impl ReservationHours {
         Ok(Self {
             description: day_structure.description,
             format: day_structure.format,
+            is_day_blocked: false,
             hours,
         })
     }

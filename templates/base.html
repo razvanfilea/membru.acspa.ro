@@ -86,12 +86,15 @@
         }
     }
 
-    // Also clears the hour picked for a date and loads the name suggestions for an empty name
-    function resetGuestForm(form) {
+    // In the hours the form is only a copy that replaced the buttons. Elsewhere it is reused, so the hour
+    // picked for a date is cleared too and the name suggestions are loaded for an empty name
+    function closeGuestForm(element) {
+        if (element.closest('.confirmation')) return clearConfirmations();
+
+        const form = element.closest('form');
         form.reset();
         form.querySelectorAll('[data-reset-empty]').forEach(el => el.innerHTML = '');
         htmx.trigger(form.querySelector('input[name=name]'), 'guest-form-reset');
-        form.closest('[popover]')?.hidePopover();
         form.closest('dialog')?.close();
     }
 
@@ -132,8 +135,19 @@
         if (e.persisted) location.reload();
     });
 
-    function clearConfirmations() {
-        document.querySelectorAll('.confirmation').forEach(slot => slot.replaceChildren());
+    function clearConfirmations(within = document) {
+        within.querySelectorAll('.confirmation').forEach(slot => slot.replaceChildren());
+    }
+
+    // Replaces the buttons of an hour with what is in the template
+    function openInSlot(button, templateId) {
+        const content = document.getElementById(templateId).content.cloneNode(true);
+        clearConfirmations();
+        const slot = button.closest('[id^="slot_"]').querySelector('.confirmation');
+        slot.append(content);
+        htmx.process(slot);
+        slot.querySelector('input:not([type=hidden])')?.focus({ preventScroll: true });
+        slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
     // hx-confirm is the label of the button that confirms, data-confirm-note says what else happens and

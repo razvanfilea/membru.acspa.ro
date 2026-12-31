@@ -1,261 +1,120 @@
-{% import "admin/guests/add_guest_form.html" as add_guest %}
-{% let restriction_date = day.date.to_iso() %}
-<div class="flex flex-col gap-6"
-     hx-get="/admin/calendar/details/{{ restriction_date }}?changed=true"
-     hx-trigger="guests-changed from:body"
-     hx-target="#day_details_container">
-    <header class="flex flex-col gap-2">
-        <p class="text-sm text-base-content/60">{{ day.weekday() }}</p>
-        <h3 class="text-2xl md:text-3xl font-bold leading-none">{{ day.date.to_readable() }}</h3>
-        <div class="flex flex-wrap gap-1.5">
-            {% if day.is_past_date() %}
-            <span class="badge badge-ghost">Trecut</span>
-            {% endif %}
-            <span class="badge badge-soft gap-1">
-                <span class="material-symbols-outlined text-sm">group</span>
-                {{ day.events.reservations }} {% if day.events.reservations == 1 %}rezervare{% else %}rezervări{% endif %}
-            </span>
-            {% if day.events.guests > 0 %}
-            <span class="badge badge-soft badge-info gap-1">
-                <span class="material-symbols-outlined text-sm">person_add</span>
-                {{ day.events.guests }} {% if day.events.guests == 1 %}invitat{% else %}invitați{% endif %}
-            </span>
-            {% endif %}
-        </div>
-    </header>
-
-    {% if let Some(tournament) = day.tournament %}
-    <section class="flex flex-col gap-3 p-4 rounded-xl bg-warning/10">
-        <div class="flex items-center gap-2 text-warning">
-            <span class="material-symbols-outlined">trophy</span>
-            <h4 class="font-semibold">Turneu programat</h4>
-        </div>
-        <div>
-            <p class="text-lg font-bold leading-tight">{{ tournament.description }}</p>
-            <p class="text-sm text-base-content/60 mt-1">Start: <span class="font-mono">{{ tournament.start_hour }}:{{
-                format!("{:02}", tournament.start_minute.unwrap_or_default()) }}</span></p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            {% if !day.is_past_date() %}
-            <a href="/admin/tournaments/edit/{{ day.date.to_iso() }}" class="btn btn-sm btn-soft gap-2">
-                <span class="material-symbols-outlined text-base">edit</span>
-                Editează turneul
-            </a>
-            {% endif %}
-            {% if !day.tournament_participants.is_empty() %}
-            <button type="button"
-                    class="btn btn-sm btn-ghost gap-2"
-                    data-participants="{{ day.tournament_participants }}"
-                    onclick="navigator.clipboard.writeText(this.dataset.participants)">
-                <span class="material-symbols-outlined text-base">content_copy</span>
-                Copiază participanți
-            </button>
-            {% endif %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if let Some(holiday) = day.holiday %}
-    <section class="flex items-start justify-between gap-3 p-4 rounded-xl bg-success/10">
-        <div class="flex flex-col gap-1 min-w-0">
-            <div class="flex items-center gap-2 text-success">
-                <span class="material-symbols-outlined">clear_day</span>
-                <h4 class="font-semibold">Zi liberă</h4>
+{# A collapsed form that changes the day, the caller block holds its fields #}
+{% macro day_form(id, url, icon, title, submit) %}
+<div id="{{ id }}" class="action-collapse">
+    <input type="checkbox" autocomplete="off" aria-label="{{ title }}"/>
+    <div class="action-collapse-title">
+        <span class="material-symbols-outlined {{ icon.1 }}">{{ icon.0 }}</span>
+        <span class="grow">{{ title }}</span>
+        <span class="action-collapse-arrow material-symbols-outlined">expand_more</span>
+    </div>
+    <div class="action-collapse-body">
+        <form hx-put="{{ url }}" hx-target="find .confirmation" oninput="clearConfirmations(this)"
+              hx-on:day-changed="closeDayForm(this)" class="group/form action-collapse-content flex flex-col gap-4">
+            <input type="hidden" name="date" value="{{ date }}">
+            {{ caller() }}
+            <div class="slot-actions">
+                <button type="submit" class="btn btn-primary w-full">{{ submit }}</button>
             </div>
-            {% if !holiday.description.is_empty() %}
-            <p class="text-lg font-bold leading-tight wrap-break-word">{{ holiday.description }}</p>
-            {% endif %}
-        </div>
-        {% if !day.is_past_date() %}
-        <button class="btn-icon-delete"
-                hx-delete="/admin/holiday/{{ day.date.to_iso() }}"
-                hx-target="#day_details_container"
-                hx-confirm="Șterge ziua liberă"
-                title="Șterge ziua liberă">
-            <span class="material-symbols-outlined">delete</span>
-        </button>
-        {% endif %}
-    </section>
-    {% endif %}
+            <div id="{{ id }}_confirmation" class="confirmation empty:hidden" hx-morph-skip-children></div>
+        </form>
+    </div>
+</div>
+{% endmacro %}
+{% let date = day.date.to_iso() %}
+<h2 class="text-lg md:text-2xl font-bold">
+    {{ day.weekday() }}
+    <span class="font-normal text-base-content/60">{{ day.date.to_readable() }}</span>
+</h2>
+{% if day.holiday.is_some() %}
+<p class="text-success">Zi liberă</p>
+{% endif %}
 
-    {% if !day.restrictions.is_empty() %}
-    <section class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-error">
-            <span class="material-symbols-outlined">block</span>
-            <h4 class="font-semibold">Restricții orare</h4>
-        </div>
-        <div class="flex flex-col">
-            {% for res in day.restrictions %}
-            <div class="flex justify-between items-center gap-2 py-2 border-b border-base-content/5 last:border-b-0 text-sm">
-                <div class="min-w-0">
-                    <span class="font-semibold font-mono">{% if let Some(h) = res.hour %}{{ h }}:00{% else %}Toată ziua{% endif %}</span>
-                    {% if !res.message.is_empty() %}
-                    <span class="text-base-content/70">– {{ res.message }}</span>
-                    {% endif %}
-                </div>
-                {% if !day.is_past_date() %}
-                <button class="btn-icon-delete"
-                        hx-target="#day_details_container"
-                        hx-confirm="Șterge restricția"
-                        hx-delete="/admin/restrictions?date={{ restriction_date }}{% if let Some(h) = res.hour %}&hour={{ h }}{% endif %}"
-                        title="Șterge restricția">
-                    <span class="material-symbols-outlined">delete</span>
-                </button>
-                {% endif %}
-            </div>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    <section>
-        {{ day.reservations | safe }}
-    </section>
-
-    {% if !day.guests.is_empty() %}
-    <section class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-info">
-            <span class="material-symbols-outlined">person_add</span>
-            <h4 class="font-semibold">Invitați</h4>
-        </div>
-        <div class="flex flex-col -mx-4">
-            {% for guest in day.guests %}
-            {% include "admin/guests/guest_row.html" %}
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% let can_edit_day = !day.is_past_date() %}
-    {% if !day.is_past_date() || day.has_history() %}
-    <section class="flex flex-col gap-2">
-        <h4 class="font-semibold text-base-content/70">Acțiuni</h4>
-
-        <div class="action-list">
-
-        {% if day.has_history() %}
-        <a href="/admin/history?date={{ day.date.to_iso() }}"
-           class="action-link">
-            <span class="material-symbols-outlined text-info">history</span>
-            <span class="font-medium grow">Istoric rezervări</span>
-            <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
-        </a>
-        {% endif %}
-
-        {% if !day.guest_hours.is_empty() %}
-        {% let hours = day.guest_hours.clone() %}
-        <div class="action-collapse">
-            <input type="checkbox" aria-label="Adaugă invitat"/>
-            <div class="action-collapse-title">
-                <span class="material-symbols-outlined text-info">person_add</span>
-                <span class="grow">Adaugă invitat</span>
-                <span class="action-collapse-arrow material-symbols-outlined">expand_more</span>
-            </div>
-            <div class="action-collapse-body">
-            <div class="action-collapse-content">
-                {% call add_guest::form("day_guest") %}
-                <input type="hidden" name="date" value="{{ restriction_date }}">
-                {% include "admin/guests/select_hour.html" %}
-                {% endcall %}
-            </div>
-        </div>
-        </div>
-        {% endif %}
-
-        {% if can_edit_day %}
-
-        {% if day.holiday.is_none() && day.tournament.is_none() %}
-        <a href="/admin/tournaments/new?date={{ day.date.to_iso() }}"
-           class="action-link">
-            <span class="material-symbols-outlined text-warning">trophy</span>
-            <span class="font-medium grow">Adaugă turneu</span>
-            <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
-        </a>
-
-        <div class="action-collapse">
-            <input type="checkbox" aria-label="Marchează zi liberă"/>
-            <div class="action-collapse-title">
-                <span class="material-symbols-outlined text-success">event_available</span>
-                <span class="grow">Marchează zi liberă</span>
-                <span class="action-collapse-arrow material-symbols-outlined">expand_more</span>
-            </div>
-            <div class="action-collapse-body">
-            <div class="action-collapse-content">
-                <form hx-put="/admin/holiday"
-                      hx-target="#day_details_container"
-                      hx-confirm="Marchează zi liberă" data-confirm-note="Rezervările existente vor fi șterse."
-                      class="flex flex-col gap-4 pt-1">
-                    <input type="hidden" name="date" value="{{ day.date.to_iso() }}">
-                    <label class="floating-label">
-                        <span>Descriere</span>
-                        <input name="description" type="text" placeholder="Descriere (ex: Paște, Crăciun)"
-                               class="input w-full"/>
-                    </label>
-                    <button type="submit" class="btn btn-success">Marchează zi liberă</button>
-                </form>
-            </div>
-        </div>
-        </div>
-        {% endif %}
-
-        {% if day.can_add_restriction() %}
-        <div class="action-collapse">
-            <input type="checkbox" aria-label="Blochează ore"/>
-            <div class="action-collapse-title">
-                <span class="material-symbols-outlined text-error">calendar_lock</span>
-                <span class="grow">Blochează ore</span>
-                <span class="action-collapse-arrow material-symbols-outlined">expand_more</span>
-            </div>
-            <div class="action-collapse-body">
-            <div class="action-collapse-content">
-                <form hx-put="/admin/restrictions" hx-target="#day_details_container"
-                      hx-confirm="Blochează orele" data-confirm-note="Rezervările existente vor fi șterse."
-                      class="flex flex-col gap-4 pt-1">
-                    <input type="hidden" name="date" value="{{ day.date.to_iso() }}">
-                    <label class="floating-label">
-                        <span>Motiv</span>
-                        <input name="message" type="text" placeholder="Motiv"
-                               class="input w-full"/>
-                    </label>
-
-                    <label class="label cursor-pointer justify-start gap-3">
-                        <input type="checkbox" id="allDayToggle" name="all_day" class="toggle toggle-error"
-                               onchange="toggleHourGrid(this)"/>
-                        Toată ziua
-                    </label>
-
-                    <div id="hour_selection_wrapper" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
-                        {% for hour in day.day_structure.iter() %}
-                        {% if day.is_restriction_hour_available(hour.into()) %}
-                        <label class="flex items-center justify-center py-2 rounded-lg bg-base-100 cursor-pointer transition-colors
-                            hover:bg-base-300 has-checked:bg-error has-checked:text-error-content">
-                            <span class="text-sm font-semibold font-mono">{{ hour }}</span>
-                            <input type="checkbox" name="hour" value="{{ hour }}" class="hour-checkbox hidden"/>
-                        </label>
-                        {% endif %}
-                        {% endfor %}
-                    </div>
-                    <button type="submit" class="btn btn-error">Blochează orele</button>
-                </form>
-            </div>
-        </div>
-        </div>
-        {% endif %}
-        {% endif %}
-        </div>
-    </section>
-    {% endif %}
+<div id="day_panel" class="pt-2 sm:pt-4" hx-vals:inherited='{"selected_date": "{{ date }}"}'>
+    {{ day.hours|safe }}
 </div>
 
-<script>
-    function toggleHourGrid(toggle) {
-        const wrapper = document.getElementById('hour_selection_wrapper');
-        const hourCheckboxes = wrapper.querySelectorAll('.hour-checkbox');
+{% if !day.is_past || day.has_history() || !day.tournament_participants.is_empty() %}
+<div id="day_actions" class="action-list mt-4 border-t border-base-content/10">
+    {% if !day.tournament_participants.is_empty() %}
+    <button type="button" class="action-link text-left cursor-pointer"
+            data-participants="{{ day.tournament_participants }}" onclick="copyParticipants(this)">
+        <span class="material-symbols-outlined text-warning">content_copy</span>
+        <span class="font-medium grow">Copiază participanții</span>
+    </button>
+    {% endif %}
 
-        wrapper.classList.toggle('hidden', toggle.checked);
-        hourCheckboxes.forEach(cb => {
-            cb.disabled = toggle.checked;
-            if (toggle.checked) cb.checked = false;
-        });
-    }
-</script>
+    {% if !day.is_past %}
+    {% if day.tournament.is_some() %}
+    <a href="/admin/tournaments/edit/{{ date }}" class="action-link">
+        <span class="material-symbols-outlined text-warning">edit</span>
+        <span class="font-medium grow">Editează turneul</span>
+        <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
+    </a>
+    {% endif %}
+
+    {% if day.holiday.is_some() %}
+    <div>
+        <div class="slot-actions">
+            <button type="button" class="action-link w-full text-left cursor-pointer"
+                    hx-delete="/admin/holiday/{{ date }}" hx-target="next .confirmation"
+                    hx-on:day-changed="clearConfirmations()">
+                <span class="material-symbols-outlined text-success">event_busy</span>
+                <span class="font-medium grow">Șterge ziua liberă</span>
+            </button>
+        </div>
+        <div id="holiday_confirmation" class="confirmation empty:hidden px-4 py-3" hx-morph-skip-children></div>
+    </div>
+    {% endif %}
+
+    {% if day.holiday.is_none() && day.tournament.is_none() %}
+    <a href="/admin/tournaments/new?date={{ date }}" class="action-link">
+        <span class="material-symbols-outlined text-warning">trophy</span>
+        <span class="font-medium grow">Adaugă turneu</span>
+        <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
+    </a>
+
+    {% call day_form("add_holiday", "/admin/holiday", ("event_available", "text-success"), "Marchează zi liberă", "Marchează zi liberă") %}
+    <label class="floating-label">
+        <span>Descriere</span>
+        <input name="description" type="text" placeholder="Descriere (ex: Paște, Crăciun)" class="input w-full"/>
+    </label>
+    {% endcall %}
+    {% endif %}
+
+    {% if day.can_add_restriction() %}
+    {% call day_form("add_restriction", "/admin/restrictions", ("calendar_lock", "text-error"), "Blochează ore", "Blochează orele") %}
+    <label class="floating-label">
+        <span>Motiv</span>
+        <input name="message" type="text" placeholder="Motiv" class="input w-full"/>
+    </label>
+
+    <label class="label cursor-pointer justify-start gap-3">
+        <input type="checkbox" name="all_day" class="toggle toggle-primary" autocomplete="off"/>
+        Toată ziua
+    </label>
+
+    <div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5 group-has-[.toggle:checked]/form:hidden">
+        {% for hour in day.day_structure.iter() %}
+        {% if day.is_restriction_hour_available(hour.into()) %}
+        <label id="block_{{ hour }}" class="flex items-center justify-center py-2 rounded-lg bg-base-100 cursor-pointer transition-colors
+            hover:bg-base-300 has-checked:bg-primary has-checked:text-primary-content
+            has-focus-visible:outline-2 has-focus-visible:outline-base-content">
+            <span class="text-sm font-semibold font-mono">{{ hour }}</span>
+            <input type="checkbox" name="hour" value="{{ hour }}" class="sr-only" autocomplete="off"/>
+        </label>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% endcall %}
+    {% endif %}
+    {% endif %}
+
+    {% if day.has_history() %}
+    <a href="/admin/history?date={{ date }}" class="action-link">
+        <span class="material-symbols-outlined text-info">history</span>
+        <span class="font-medium grow">Istoric rezervări</span>
+        <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
+    </a>
+    {% endif %}
+</div>
+{% endif %}

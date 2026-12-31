@@ -1,13 +1,13 @@
 <div class="confirmation-prompt flex flex-col gap-2">
     <div class="flex items-center gap-2">
         <button type="button" class="btn-slot btn-error px-3"
-                hx-post="{{ url }}"
-                hx-include="closest form"
+                hx-{{ request.method }}="{{ request.url }}"
+                {% if request.method != "delete" %}hx-include="closest form"{% endif %}
                 hx-vals='{"confirmed_deletions": {{ total }}}'
                 hx-target="closest .confirmation">
             Șterge {{ total_label }}
         </button>
         <button type="button" class="btn-slot btn-outline px-3" onclick="clearConfirmations()">Renunță</button>
     </div>
-    <p class="text-sm">Se șterg definitiv {{ message }}.</p>
+    <p class="text-sm">{{ message }}. Nu se poate reveni.</p>
 </div>
