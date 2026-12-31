@@ -11,3 +11,9 @@ pub enum TournamentFormat {
     /// Doubles, everyone signs up alone and the teams are drawn
     DrawnTeams,
 }
+
+impl TournamentFormat {
+    pub fn is_doubles(self) -> bool {
+        self != Self::Singles
+    }
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "delete from tournament_matches where date = $1 and group_no is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "b2089271d1f8df648729176d107a6f831634fb983bcffb4043fb50e044e1144a"
+}

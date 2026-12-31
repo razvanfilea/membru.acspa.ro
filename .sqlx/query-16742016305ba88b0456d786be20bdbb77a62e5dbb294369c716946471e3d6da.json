@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "update tournament_players set withdrawn = $3 where id = $1 and date = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "16742016305ba88b0456d786be20bdbb77a62e5dbb294369c716946471e3d6da"
+}

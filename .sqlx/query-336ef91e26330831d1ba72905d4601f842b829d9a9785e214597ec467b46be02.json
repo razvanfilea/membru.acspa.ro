@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "update tournament_matches\n             set player_a = $2, player_b = $3, score_a = $4, score_b = $5, walkover = $6 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "336ef91e26330831d1ba72905d4601f842b829d9a9785e214597ec467b46be02"
+}

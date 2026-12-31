@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "update tournament_players set tie_order = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "9ef20f2bb67397490b6425b058754ce489ccde59e48856f34867cbf62561c409"
+}

@@ -31,7 +31,7 @@ use tower_sessions_sqlx_store::SqliteStore;
 use tracing::{Level, debug, error, info};
 
 mod auth;
-mod error;
+pub mod error;
 mod login_limiter;
 mod pages;
 mod response;

@@ -61,6 +61,15 @@ impl Directory {
         Ok(Self { ranking, members })
     }
 
+    pub fn has_ranking(&self) -> bool {
+        !self.ranking.is_empty()
+    }
+
+    pub fn member_name(&self, id: i64) -> Option<&str> {
+        let member = self.members.iter().find(|member| member.id == id)?;
+        Some(&member.name)
+    }
+
     /// Members come first. Nothing is found when it isn't clear who it is, unless it is the full
     /// name of more players.
     pub fn find(&self, name: &str) -> Option<Person> {

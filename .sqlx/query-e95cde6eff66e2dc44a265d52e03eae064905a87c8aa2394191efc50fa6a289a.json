@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "insert into tournament_matches (date, group_no, round, position, player_a, player_b, bracket_b)\n         values ($1, $2, $3, $4, $5, $6, $7)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "e95cde6eff66e2dc44a265d52e03eae064905a87c8aa2394191efc50fa6a289a"
+}

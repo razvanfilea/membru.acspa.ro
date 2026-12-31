@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "update tournament_players set tie_order = null where date = $1 and group_no = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "01c61d5bfcd6121290086fb6fac7d9ed33a3ea694a81c754a1d0f27741ff5b3c"
+}

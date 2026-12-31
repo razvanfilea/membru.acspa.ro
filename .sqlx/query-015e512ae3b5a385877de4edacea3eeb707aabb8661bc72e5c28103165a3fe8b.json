@@ -1,0 +1,134 @@
+{
+  "db_name": "SQLite",
+  "query": "select id, group_no, round, position, player_a, player_b, score_a, score_b, walkover, bracket_b\n             from tournament_matches where date = $1 order by group_no is null, round, bracket_b, position, group_no",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "group_no",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "group_no"
+          }
+        }
+      },
+      {
+        "name": "round",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "round"
+          }
+        }
+      },
+      {
+        "name": "position",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "name": "player_a",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "player_a"
+          }
+        }
+      },
+      {
+        "name": "player_b",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "player_b"
+          }
+        }
+      },
+      {
+        "name": "score_a",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "score_a"
+          }
+        }
+      },
+      {
+        "name": "score_b",
+        "ordinal": 7,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "score_b"
+          }
+        }
+      },
+      {
+        "name": "walkover",
+        "ordinal": 8,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "walkover"
+          }
+        }
+      },
+      {
+        "name": "bracket_b",
+        "ordinal": 9,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "tournament_matches",
+            "name": "bracket_b"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "015e512ae3b5a385877de4edacea3eeb707aabb8661bc72e5c28103165a3fe8b"
+}

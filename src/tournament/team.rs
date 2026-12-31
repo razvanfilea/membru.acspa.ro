@@ -38,6 +38,10 @@ impl Team {
         }
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.name.is_empty() && self.players.iter().all(String::is_empty)
+    }
+
     /// The only player of a team that still needs a partner
     pub fn single_player(&self) -> Option<&str> {
         match &self.players {

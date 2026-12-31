@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "select id, user_id, name, group_no, withdrawn, tie_order from tournament_players where date = $1 order by seed",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_players",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "user_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_players",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tournament_players",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "group_no",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_players",
+            "name": "group_no"
+          }
+        }
+      },
+      {
+        "name": "withdrawn",
+        "ordinal": 4,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "tournament_players",
+            "name": "withdrawn"
+          }
+        }
+      },
+      {
+        "name": "tie_order",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_players",
+            "name": "tie_order"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "aade6bbc6446ac91262b20ac9a4231f551b19d3254daf9cce63477c92f63354d"
+}

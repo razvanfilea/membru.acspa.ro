@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "insert into tournament_draws (date, best_of, qualifiers, third_place) values ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6901cf158e2829a183fb9d4b9a8f901581d77602122c2dcfeb9084b704531f95"
+}

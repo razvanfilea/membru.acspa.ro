@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "select best_of, qualifiers, third_place from tournament_draws where date = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "best_of",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_draws",
+            "name": "best_of"
+          }
+        }
+      },
+      {
+        "name": "qualifiers",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tournament_draws",
+            "name": "qualifiers"
+          }
+        }
+      },
+      {
+        "name": "third_place",
+        "ordinal": 2,
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "tournament_draws",
+            "name": "third_place"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "da00044b15e4fd38b4d9319eedd87732ad9e2528e0b14688070d77aef7e4a019"
+}
