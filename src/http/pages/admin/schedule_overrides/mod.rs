@@ -8,8 +8,8 @@ use crate::utils::local_date;
 use askama::Template;
 use axum::Router;
 use itertools::Itertools;
-use sqlx::{SqliteConnection, SqliteExecutor, SqlitePool, query, query_as, query_scalar};
-use time::{Date, OffsetDateTime};
+use sqlx::{SqliteConnection, SqliteExecutor, query, query_as, query_scalar};
+use time::Date;
 
 pub(crate) mod calendar;
 mod holidays;
@@ -87,7 +87,6 @@ struct AlternativeDay {
     slot_capacity: Option<i64>,
     consumes_reservation: bool,
     format: TournamentFormat,
-    created_at: OffsetDateTime,
 }
 
 #[derive(Clone, Copy)]
@@ -112,22 +111,9 @@ async fn get_alternative_day(
 ) -> sqlx::Result<Option<AlternativeDay>> {
     let day_type = day_type.as_ref();
     query_as!(AlternativeDay, "select date, COALESCE(description, '') as 'description!: String',
-        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute', created_at
+        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute'
         from alternative_days where type = $1 and date = $2", day_type, date)
         .fetch_optional(executor)
-        .await
-}
-
-async fn get_alternative_days(
-    pool: &SqlitePool,
-    day_type: AlternativeDayType,
-) -> sqlx::Result<Vec<AlternativeDay>> {
-    let day_type = day_type.as_ref();
-    query_as!(AlternativeDay, "select date, COALESCE(description, '') as 'description',
-        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute', created_at
-        from alternative_days where type = $1
-        order by date desc, created_at", day_type)
-        .fetch_all(pool)
         .await
 }
 
@@ -263,6 +249,7 @@ async fn alt_day_exists(conn: &mut SqliteConnection, date: Date) -> sqlx::Result
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sqlx::SqlitePool;
     use time::macros::date;
 
     #[sqlx::test]

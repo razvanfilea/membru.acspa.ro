@@ -159,8 +159,10 @@
             {% endif %}
             {% endif %}
 
-            {% if user.can_block_hours && !slot.slot.is_tournament %}
-            <button class="btn-slot btn-outline btn-info" hx-post="/training" hx-swap="none">
+            {% if self.can_block(slot.slot) %}
+            <button class="btn-slot btn-outline btn-success" hx-post="/training" hx-swap="none"
+                    hx-confirm="Confirmă blocarea" data-confirm-safe="btn-success"
+                    data-confirm-note="Membrii nu vor mai putea face rezervări la această oră.">
                 Blochează pentru antrenament
             </button>
             {% endif %}

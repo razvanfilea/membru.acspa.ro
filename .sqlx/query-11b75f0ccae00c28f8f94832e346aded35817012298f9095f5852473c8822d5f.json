@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select date, COALESCE(description, '') as 'description!: String',\n        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute', created_at\n        from alternative_days where type = $1 and date = $2",
+  "query": "select date, COALESCE(description, '') as 'description!: String',\n        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute'\n        from alternative_days where type = $1 and date = $2",
   "describe": {
     "columns": [
       {
@@ -85,17 +85,6 @@
             "name": "slots_start_minute"
           }
         }
-      },
-      {
-        "name": "created_at",
-        "ordinal": 8,
-        "type_info": "Datetime",
-        "origin": {
-          "Table": {
-            "table": "alternative_days",
-            "name": "created_at"
-          }
-        }
       }
     ],
     "parameters": {
@@ -109,9 +98,8 @@
       true,
       false,
       false,
-      true,
-      false
+      true
     ]
   },
-  "hash": "4d14b00ed00fcc2dd7308426b89fdbeda686d4acef0162c223f9d8b5f6e48fe6"
+  "hash": "11b75f0ccae00c28f8f94832e346aded35817012298f9095f5852473c8822d5f"
 }

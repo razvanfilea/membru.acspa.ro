@@ -58,14 +58,9 @@
                 <img src="/assets/logo.webp" alt="ACS Perpetuum Activ" width="137" height="91"/>
             </div>
             <li><a href="/">
-                <span class="material-symbols-outlined">bookmark</span>
+                <span class="material-symbols-outlined text-green-500">bookmark</span>
                 Rezervări
             </a></li>
-            <li><a href="https://acspa.ro/" target="_blank" rel="noopener">
-                <span class="material-symbols-outlined">home</span>
-                Site ACSPA
-            </a></li>
-
             {% block side_bar_content %}
             {% include "components/side_bar.html" %}
             {% endblock %}
@@ -151,7 +146,7 @@
     }
 
     // hx-confirm is the label of the button that confirms, data-confirm-note says what else happens and
-    // data-confirm-safe is for the actions that don't destroy anything. The prompt replaces the button,
+    // data-confirm-safe is for the actions that don't destroy anything, its value can be another button color. The prompt replaces the button,
     // or the whole data-confirm-row around it
     let openPrompt = null;
 
@@ -199,7 +194,7 @@
         const [accept, cancel] = prompt.querySelectorAll('button');
 
         accept.textContent = ctx.confirm;
-        accept.classList.add('confirmSafe' in source.dataset ? 'btn-primary' : 'btn-error');
+        accept.classList.add('confirmSafe' in source.dataset ? source.dataset.confirmSafe || 'btn-primary' : 'btn-error');
         if (note) prompt.querySelector('p').textContent = note;
         else prompt.classList.add('confirm-over');
 

@@ -4,24 +4,85 @@
 {% block title %}Turnee ACSPA{% endblock %}
 {% block page_title %}Turnee{% endblock %}
 
-{% macro row(day) %}
-<a href="/tournaments/{{ day.date.to_iso() }}" class="card-row flex items-center gap-3">
-    <div class="grow min-w-0">
-        <p class="font-semibold wrap-break-word">{{ day.description }}</p>
-        <p class="text-sm text-base-content/60">{{ day.date.to_readable() }}, ora {{ day.start_time() }}</p>
+{% macro row(day, can_edit) %}
+<div class="flex flex-wrap items-center border-b border-base-content/5 last:border-b-0
+            [&>.confirmation-prompt]:px-4 [&>.confirmation-prompt]:pb-4">
+    <a href="/tournaments/{{ day.date.to_iso() }}" class="card-row py-4 md:py-5 border-b-0 grow basis-0 min-w-0 flex items-center gap-3">
+        <div class="grow min-w-0">
+            <p class="font-semibold wrap-break-word">{{ day.description }}</p>
+            <p class="mt-1 text-sm text-base-content/60">{{ day.date.to_readable() }}, ora {{ day.start_time() }}
+                {%- if let Some(capacity) = day.capacity %} · {{ capacity }} locuri{% endif %}</p>
+        </div>
+        {% if !can_edit %}
+        <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
+        {% endif %}
+    </a>
+    {% if can_edit %}
+    <div class="flex items-center gap-1 pr-3" data-confirm-row>
+        <a href="/admin/tournaments/edit/{{ day.date.to_iso() }}" class="btn-icon-edit" title="Editează">
+            <span class="material-symbols-outlined">edit</span>
+        </a>
+        <button class="btn-icon-delete"
+                title="Șterge"
+                hx-confirm="Șterge turneul"
+                data-confirm-note="Se șterg definitiv și înscrierile la turneu."
+                hx-delete="/admin/tournaments/{{ day.date.to_iso() }}"
+                hx-swap="none">
+            <span class="material-symbols-outlined">delete</span>
+        </button>
     </div>
-    <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
-</a>
+    {% endif %}
+</div>
 {% endmacro %}
 
 {% block content %}
-<main class="page-shell max-w-3xl">
-    {% if upcoming.is_empty() %}
-    {{ empty_state::with_subtitle("event_busy", "Nu este programat niciun turneu", "Turneele programate vor apărea aici.") }}
-    {% else %}
-    <h2 class="text-xl font-bold">Următoarele turnee</h2>
-    <div class="surface-card overflow-hidden">
-        {% for day in upcoming %}{{ row(day) }}{% endfor %}
+<main class="page-shell max-w-3xl{% if user.admin_panel_access %} pb-36 md:pb-36{% endif %}">
+    <div role="tablist" class="tabs tabs-border tabs-lg grid grid-cols-2">
+        <input type="radio" name="tournament_tabs" role="tab" class="tab" autocomplete="off"
+               aria-label="Viitoare ({{ upcoming.len() }})" checked/>
+        <div role="tabpanel" class="tab-content py-6 col-span-2">
+            {% if upcoming.is_empty() %}
+            {{ empty_state::with_subtitle("event_busy", "Nu este programat niciun turneu", "Turneele programate vor apărea aici.") }}
+            {% else %}
+            <div class="surface-card overflow-hidden">
+                {% for day in upcoming %}{{ row(day, user.admin_panel_access) }}{% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <input type="radio" name="tournament_tabs" role="tab" class="tab" autocomplete="off"
+               aria-label="Trecute ({{ past_count }})"/>
+        <div role="tabpanel" class="tab-content py-6 col-span-2">
+            {% if past_years.is_empty() %}
+            {{ empty_state::with_subtitle("event_busy", "Nu există turnee", "Turneele desfășurate vor apărea aici.") }}
+            {% endif %}
+            <div class="flex flex-col gap-4">
+                {% for (year, days) in past_years %}
+                <details class="group surface-card overflow-hidden"{% if loop.first %} open{% endif %}>
+                    <summary class="flex items-center gap-2 p-4 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+                        <span class="text-xl font-bold">{{ year }}</span>
+                        <span class="grow text-sm text-base-content/60">{{ days.len() }} {% if days.len() == 1 %}turneu{% else %}turnee{% endif %}</span>
+                        <span class="material-symbols-outlined text-base-content/50 transition-transform group-open:rotate-180">expand_more</span>
+                    </summary>
+                    {% for day in days %}{{ row(day, false) }}{% endfor %}
+                </details>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% if user.admin_panel_access %}
+    <div class="fab">
+        <div class="flex flex-col items-end gap-3 z-50">
+            <a href="/admin/tournaments/new?thursday=true" class="btn-secondary-fab backdrop-blur-md bg-secondary/80 gap-2 px-4">
+                <span class="material-symbols-outlined">calendar_month</span>
+                Creează turneu joia
+            </a>
+            <a href="/admin/tournaments/new" class="btn-main-fab group">
+                <span class="material-symbols-outlined rotate-fab-icon">add</span>
+                Creează turneu
+            </a>
+        </div>
     </div>
     {% endif %}
 </main>

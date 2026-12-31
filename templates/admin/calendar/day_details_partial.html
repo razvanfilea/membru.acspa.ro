@@ -67,12 +67,6 @@
     {% endif %}
 
     {% if day.holiday.is_none() && day.tournament.is_none() %}
-    <a href="/admin/tournaments/new?date={{ date }}" class="action-link">
-        <span class="material-symbols-outlined text-warning">trophy</span>
-        <span class="font-medium grow">Adaugă turneu</span>
-        <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
-    </a>
-
     {% call day_form("add_holiday", "/admin/holiday", ("event_available", "text-success"), "Marchează zi liberă", "Marchează zi liberă") %}
     <label class="floating-label">
         <span>Descriere</span>
@@ -107,6 +101,14 @@
     </div>
     {% endcall %}
     {% endif %}
+    {% endif %}
+
+    {% if !day.is_past && day.holiday.is_none() && day.tournament.is_none() %}
+    <a href="/admin/tournaments/new?date={{ date }}" class="action-link">
+        <span class="material-symbols-outlined text-warning">trophy</span>
+        <span class="font-medium grow">Adaugă turneu</span>
+        <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
+    </a>
     {% endif %}
 
     {% if day.has_history() %}

@@ -4,7 +4,7 @@ use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
     AlternativeDay, AlternativeDayType, DeletingRequest, NewAlternativeDay, add_alternative_day,
     check_deletions, delete_alternative_day, ensure_not_past, get_alternative_day,
-    get_alternative_days, tournament_players,
+    tournament_players,
 };
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
@@ -16,17 +16,17 @@ use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
 use axum::extract::{Path, State};
-use axum::response::IntoResponse;
+use axum::response::Redirect;
 use axum::routing::{delete, get, post};
 use axum::{Form, Router};
 use serde::Deserialize;
-use sqlx::{Error, SqliteConnection, SqliteExecutor, SqlitePool, query};
+use sqlx::{Error, SqliteConnection, SqliteExecutor, query};
 use time::Date;
 use tracing::info;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/", get(tournaments_page))
+        .route("/", get(|| async { Redirect::to("/tournaments") }))
         .route("/new", get(new_tournament_page))
         .route("/new", post(create_tournament))
         .route("/edit/{date}", get(edit_tournament_page))
@@ -40,38 +40,6 @@ pub(super) async fn get_tournament_day(
     date: Date,
 ) -> Result<Option<AlternativeDay>, Error> {
     get_alternative_day(executor, AlternativeDayType::Tournament, date).await
-}
-
-async fn get_tournament_days(pool: &SqlitePool) -> Result<Vec<AlternativeDay>, Error> {
-    get_alternative_days(pool, AlternativeDayType::Tournament).await
-}
-
-async fn tournaments_page(
-    State(state): State<AppState>,
-    auth_session: AuthSession,
-) -> impl IntoResponse {
-    #[derive(Template)]
-    #[template(path = "admin/tournaments/list_page.html")]
-    struct TournamentsTemplate {
-        user: User,
-        current_date: Date,
-        upcoming: Vec<AlternativeDay>,
-        past: Vec<AlternativeDay>,
-    }
-
-    let today = local_date();
-    let (upcoming, past) = get_tournament_days(&state.read_pool)
-        .await?
-        .into_iter()
-        .partition(|t| t.date >= today);
-
-    TournamentsTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
-        current_date: today,
-        upcoming,
-        past,
-    }
-    .try_into_response()
 }
 
 #[derive(Template)]
@@ -190,7 +158,7 @@ async fn create_tournament(
     );
 
     let _ = state.reservation_notifier.send(());
-    Ok(hx_redirect("/admin/tournaments"))
+    Ok(hx_redirect("/tournaments"))
 }
 
 async fn edit_tournament_page(
@@ -293,7 +261,7 @@ async fn update_tournament(
     info!("Tournament at date {date} was updated: {updated:?}");
 
     let _ = state.reservation_notifier.send(());
-    Ok(hx_redirect("/admin/tournaments"))
+    Ok(hx_redirect("/tournaments"))
 }
 
 async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDate>) -> HttpResult {
@@ -309,5 +277,5 @@ async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDa
     tx.commit().await?;
 
     let _ = state.reservation_notifier.send(());
-    Ok(().into_response())
+    Ok(hx_redirect("/tournaments"))
 }

@@ -7,18 +7,20 @@ use crate::http::pages::home::panels::{
 };
 use crate::http::pages::home::reservation_hours::ReservationHours;
 use crate::http::pages::notification_template::NotificationBubbleResponse;
+use crate::model::day_structure::Slot;
 use crate::model::role::UserRole;
 use crate::model::user::User;
 use crate::model::user_reservation::ReservationsCount;
+use crate::reservation::is_cancellable_at;
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
-use crate::utils::{CssColor, local_date};
+use crate::utils::{CssColor, local_date, local_time};
 use askama::Template;
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{State, WebSocketUpgrade};
 use itertools::Itertools;
 use serde::Deserialize;
 use sqlx::query;
-use time::Date;
+use time::{Date, OffsetDateTime};
 use tokio::select;
 use tracing::{debug, error, warn};
 
@@ -70,6 +72,7 @@ pub struct HoursTemplate<'a> {
     can_reserve: bool,
     /// Whether the user has member reservations left in that week
     has_member_reservations: bool,
+    now: OffsetDateTime,
 }
 
 impl<'a> HoursTemplate<'a> {
@@ -98,9 +101,22 @@ impl<'a> HoursTemplate<'a> {
                 can_reserve: enable_editing
                     && clamp_date(selected_date, local_date()) == selected_date,
                 has_member_reservations,
+                now: local_time(),
             }
             .to_string(),
         )
+    }
+
+    /// Trainers can block the regular hours that haven't started
+    fn can_block(&self, slot: &Slot) -> bool {
+        self.user.can_block_hours
+            && !slot.is_tournament
+            && is_cancellable_at(
+                self.selected_date,
+                slot.hour(),
+                Some(slot.start_minute()),
+                self.now,
+            )
     }
 }
 

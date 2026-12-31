@@ -10,6 +10,7 @@ use askama::Template;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::routing::get;
+use itertools::Itertools;
 use sqlx::{SqliteExecutor, query_as};
 use time::Date;
 
@@ -24,6 +25,7 @@ pub struct TournamentDay {
     pub description: String,
     pub start_hour: i64,
     pub start_minute: i64,
+    pub capacity: Option<i64>,
 }
 
 impl TournamentDay {
@@ -36,7 +38,8 @@ impl TournamentDay {
         query_as!(
             Self,
             r#"select date, coalesce(nullif(description, ''), 'Turneu') as "description!: String",
-                slots_start_hour as start_hour, coalesce(slots_start_minute, 0) as "start_minute!: i64"
+                slots_start_hour as start_hour, coalesce(slots_start_minute, 0) as "start_minute!: i64",
+                slot_capacity as capacity
                from alternative_days where type = 'turneu' and date between $1 and $2 order by date desc"#,
             first,
             last
@@ -124,15 +127,28 @@ async fn list_page(State(state): State<AppState>, auth_session: AuthSession) -> 
     struct ListPage {
         user: User,
         upcoming: Vec<TournamentDay>,
+        past_count: usize,
+        past_years: Vec<(i32, Vec<TournamentDay>)>,
     }
 
-    let mut upcoming =
-        TournamentDay::fetch_between(&state.read_pool, local_date(), Date::MAX).await?;
+    let today = local_date();
+    let (mut upcoming, past): (Vec<_>, Vec<_>) =
+        TournamentDay::fetch_between(&state.read_pool, Date::MIN, Date::MAX)
+            .await?
+            .into_iter()
+            .partition(|day| day.date >= today);
     upcoming.reverse();
 
     ListPage {
         user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
         upcoming,
+        past_count: past.len(),
+        past_years: past
+            .into_iter()
+            .chunk_by(|day| day.date.year())
+            .into_iter()
+            .map(|(year, days)| (year, days.collect()))
+            .collect(),
     }
     .try_into_response()
 }
