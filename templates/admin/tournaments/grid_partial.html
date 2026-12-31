@@ -37,7 +37,7 @@
             {% endif %}
         </div>
 
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between" data-confirm-row>
             <span class="text-xs text-base-content/50">
                 Creat pe {{ tournament.created_at.date().to_readable() }}
             </span>
@@ -50,7 +50,8 @@
 
                 <button class="btn-icon-delete"
                         title="Șterge"
-                        hx-confirm="Ești sigur că vrei să ștergi acest turneu? Această acțiune va șterge și înscrierile la turneu."
+                        hx-confirm="Șterge turneul"
+                        data-confirm-note="Se șterg definitiv și înscrierile la turneu."
                         hx-delete='/admin/tournaments/{{ iso_date }}'
                         hx-target="#tournament_{{ iso_date }}"
                         hx-swap="outerHTML">

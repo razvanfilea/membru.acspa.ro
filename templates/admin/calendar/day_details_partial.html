@@ -70,7 +70,7 @@
         <button class="btn-icon-delete"
                 hx-delete="/admin/holiday/{{ day.date.to_iso() }}"
                 hx-target="#day_details_container"
-                hx-confirm="Sigur vrei să ștergi ziua liberă? Programul obișnuit va fi reluat."
+                hx-confirm="Șterge ziua liberă"
                 title="Șterge ziua liberă">
             <span class="material-symbols-outlined">delete</span>
         </button>
@@ -96,7 +96,7 @@
                 {% if !day.is_past_date() %}
                 <button class="btn-icon-delete"
                         hx-target="#day_details_container"
-                        hx-confirm="Sigur vrei să ștergi restricția?"
+                        hx-confirm="Șterge restricția"
                         hx-delete="/admin/restrictions?date={{ restriction_date }}{% if let Some(h) = res.hour %}&hour={{ h }}{% endif %}"
                         title="Șterge restricția">
                     <span class="material-symbols-outlined">delete</span>
@@ -183,7 +183,7 @@
             <div class="action-collapse-content">
                 <form hx-put="/admin/holiday"
                       hx-target="#day_details_container"
-                      hx-confirm="Sigur vrei să marchezi ziua ca liberă? Rezervările existente vor fi șterse."
+                      hx-confirm="Marchează zi liberă" data-confirm-note="Rezervările existente vor fi șterse."
                       class="flex flex-col gap-4 pt-1">
                     <input type="hidden" name="date" value="{{ day.date.to_iso() }}">
                     <label class="floating-label">
@@ -209,7 +209,7 @@
             <div class="action-collapse-body">
             <div class="action-collapse-content">
                 <form hx-put="/admin/restrictions" hx-target="#day_details_container"
-                      hx-confirm="Sigur vrei să blochezi orele? Rezervările existente vor fi șterse."
+                      hx-confirm="Blochează orele" data-confirm-note="Rezervările existente vor fi șterse."
                       class="flex flex-col gap-4 pt-1">
                     <input type="hidden" name="date" value="{{ day.date.to_iso() }}">
                     <label class="floating-label">

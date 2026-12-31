@@ -3,14 +3,14 @@
 
 {% if date.month() != view_month %}
 {# Days of the adjacent months open their own month #}
-<a href="{{ date.calendar_url() }}"
+<a href="{{ date.calendar_url() }}" data-replace
    class="calendar-day calendar-day-other">
 {% else %}
 <button id="day_{{ date }}"
         hx-get="/admin/calendar/details/{{ date }}"
         hx-target="#day_details_container"
         hx-indicator="#day_details_loading"
-        hx-push-url="{{ date.calendar_url() }}"
+        hx-replace-url="{{ date.calendar_url() }}"
         hx-on::before:request="selectCalendarDay(this)"
         hx-on::after:swap="showDayPanel()"
         {% if oob %}hx-swap-oob="outerHTML"{% endif %}

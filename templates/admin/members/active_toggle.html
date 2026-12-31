@@ -4,9 +4,9 @@
         hx-target="this"
         hx-swap="outerHTML"
         {% if is_active %}
-        hx-confirm="Sigur vrei să marchezi membrul ca inactiv?"
+        hx-confirm="Dezactivează"
         {% else %}
-        hx-confirm="Sigur vrei să marchezi membrul ca activ?"
+        hx-confirm="Activează" data-confirm-safe
         {% endif %}
         title="Schimbă starea">
     {% if is_active %}

@@ -23,7 +23,7 @@
             aria-label="Șterge invitatul"
             hx-delete="/admin/guests/{{ guest.rowid }}?name={{ guest.name|urlencode }}"
             hx-swap="none"
-            hx-confirm="Ești sigur că vrei să ștergi invitatul '{{ guest.name }}'?">
+            hx-confirm="Șterge invitatul">
         <span class="material-symbols-outlined">delete</span>
     </button>
     {% endif %}

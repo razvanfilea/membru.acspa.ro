@@ -101,48 +101,129 @@
         pagers.forEach(centerActiveYear);
     });
 
-    document.addEventListener("htmx:confirm", function (e) {
-        e.preventDefault()
+    // The page is done, e.g. its form was saved: opens `path` without leaving this page in the history,
+    // so Back never returns to it. Goes back when `path` was open right before, or before the previous page
+    function leavePage(path) {
+        const earlier = window.navigation && path !== location.pathname && [1, 2]
+            .map(steps => navigation.entries()[navigation.currentEntry.index - steps])
+            .find(entry => entry && new URL(entry.url).pathname === path);
 
-        const dialog = document.getElementById('confirm_dialog');
-        const prompt = document.getElementById('confirm_dialog_prompt');
-        const accept_button = document.getElementById('confirm_dialog_accept');
+        if (earlier) navigation.traverseTo(earlier.key);
+        else location.replace(path);
+    }
 
-        let accepted = false;
-        prompt.textContent = e.detail.ctx.confirm;
-        accept_button.onclick = () => {
-            accepted = true;
-            e.detail.issueRequest();
-            dialog.close();
+    document.addEventListener('htmx:before:response', (e) => {
+        const path = e.detail.ctx.hx.redirect;
+        if (!path) return;
+        e.preventDefault();
+        leavePage(path);
+    });
+
+    // Another month or year of the same page
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[data-replace]');
+        if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        location.replace(link.href);
+    });
+
+    // Some browsers keep the whole page for the Back button, with old data and closed sockets
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted) location.reload();
+    });
+
+    function clearConfirmations() {
+        document.querySelectorAll('.confirmation').forEach(slot => slot.replaceChildren());
+    }
+
+    // hx-confirm is the label of the button that confirms, data-confirm-note says what else happens and
+    // data-confirm-safe is for the actions that don't destroy anything. The prompt replaces the button,
+    // or the whole data-confirm-row around it
+    let openPrompt = null;
+
+    const confirmKey = (button) => ['hx-post', 'hx-put', 'hx-delete', 'hx-vals', 'hx-confirm', 'data-confirm-note']
+        .map(name => button.getAttribute(name)).join('|');
+
+    function placePrompt({ button, prompt }) {
+        button.after(prompt);
+        if (!prompt.classList.contains('confirm-over')) {
+            button.classList.add('hidden!');
+            return;
+        }
+
+        // Covers the button and what is next to it, so nothing moves
+        button.classList.add('invisible');
+        let surface = button.parentElement;
+        while (surface.parentElement && getComputedStyle(surface).backgroundColor === 'rgba(0, 0, 0, 0)') surface = surface.parentElement;
+        prompt.style.backgroundColor = getComputedStyle(surface).backgroundColor;
+
+        const at = button.getBoundingClientRect();
+        const box = prompt.offsetParent.getBoundingClientRect();
+        prompt.style.top = `${at.top + at.height / 2 - box.top - prompt.offsetHeight / 2}px`;
+        if (at.left + prompt.offsetWidth <= box.right) prompt.style.left = `${at.left - box.left}px`;
+        else prompt.style.right = `${box.right - at.right}px`;
+    }
+
+    function closePrompt() {
+        if (!openPrompt) return;
+        const { button, prompt, drop } = openPrompt;
+        openPrompt = null;
+        prompt.remove();
+        button.classList.remove('hidden!', 'invisible');
+        drop();
+    }
+
+    document.addEventListener('htmx:confirm', (e) => {
+        e.preventDefault();
+        closePrompt();
+
+        const { ctx, issueRequest, dropRequest } = e.detail;
+        const source = ctx.sourceElement;
+        const button = source.closest('[data-confirm-row]') ?? (source.matches('form') ? (ctx.request.submitter ?? source.querySelector('button:not([type=button])')) : source);
+        const note = source.dataset.confirmNote;
+        const prompt = document.getElementById('confirm_prompt').content.firstElementChild.cloneNode(true);
+        const [accept, cancel] = prompt.querySelectorAll('button');
+
+        accept.textContent = ctx.confirm;
+        accept.classList.add('confirmSafe' in source.dataset ? 'btn-primary' : 'btn-error');
+        if (note) prompt.querySelector('p').textContent = note;
+        else prompt.classList.add('confirm-over');
+
+        openPrompt = { ctx, source, button, prompt, key: confirmKey(source), drop: dropRequest };
+        accept.onclick = () => {
+            accept.disabled = cancel.disabled = true;
+            issueRequest();
         };
-        dialog.addEventListener('close', () => {
-            if (!accepted) e.detail.dropRequest();
-        }, { once: true });
-        dialog.showModal();
-    })
+        cancel.onclick = () => {
+            closePrompt();
+            source.focus({ preventScroll: true });
+        };
+        placePrompt(openPrompt);
+        cancel.focus({ preventScroll: true });
+    });
+
+    document.addEventListener('htmx:finally:request', (e) => {
+        if (openPrompt && e.detail.ctx === openPrompt.ctx) closePrompt();
+    });
+
+    // Someone else's change redraws the page: the prompt stays, unless its action is gone or different
+    document.addEventListener('htmx:after:swap', () => {
+        if (!openPrompt) return;
+        const { source, button, prompt, key } = openPrompt;
+        if (!button.isConnected || confirmKey(source) !== key) closePrompt();
+        else if (!prompt.isConnected || !button.matches('.invisible, .hidden\\!')) placePrompt(openPrompt);
+    });
 </script>
 
-<dialog id="confirm_dialog" class="modal">
-    <div class="modal-box">
-        <h3 class="text-lg font-bold mb-4">Necesită confirmare</h3>
-
-        <p id="confirm_dialog_prompt"></p>
-
-        <div class="modal-action grid grid-cols-2">
-            <button class="btn"
-                    onclick="confirm_dialog.close()">
-                Anulează
-            </button>
-
-            <button id="confirm_dialog_accept" class="btn btn-success">
-                OK
-            </button>
+<template id="confirm_prompt">
+    <div class="confirmation-prompt flex flex-col gap-2">
+        <div class="flex items-center gap-2">
+            <button type="button" class="btn-slot px-3"></button>
+            <button type="button" class="btn-slot btn-outline px-3">Renunță</button>
         </div>
+        <p class="text-sm font-normal empty:hidden"></p>
     </div>
-    <form method="dialog" class="modal-backdrop">
-        <button>Închide</button>
-    </form>
-</dialog>
+</template>
 
 <script>
     if (!navigator.serviceWorker.controller) {

@@ -15,7 +15,7 @@
 {% block content %}
 
 <main class="page-shell max-w-2xl">
-<form class="surface-card group/form">
+<form class="surface-card group/form" oninput="clearConfirmations()">
     <fieldset class="fieldset gap-4 p-3 sm:p-4">
         <div class="grid grid-cols-4 gap-x-2 gap-y-4 pt-1">
             <label class="floating-label col-span-4">
@@ -89,16 +89,13 @@
             Celelalte rămân disponibile.
         </p>
 
-        {% if let Some(val) = current %}
-        <button class="btn btn-primary" hx-post="/admin/tournaments/edit/{{ val.date }}" hx-target="#confirm_deletions" hx-swap="innerHTML">
-            Actualizează
-        </button>
-        {% else %}
-        <button class="btn btn-primary" hx-post="/admin/tournaments/new" hx-target="#confirm_deletions" hx-swap="innerHTML">
-            Creează turneul
-        </button>
-        {% endif %}
-        <div id="confirm_deletions" class="hidden"></div>
+        <div class="slot-actions">
+            <button class="btn btn-primary w-full" hx-target="#confirm_deletions"
+                    hx-post="/admin/tournaments/{% if let Some(val) = current %}edit/{{ val.date }}{% else %}new{% endif %}">
+                {% if current.is_some() %}Actualizează{% else %}Creează turneul{% endif %}
+            </button>
+        </div>
+        <div id="confirm_deletions" class="confirmation empty:hidden"></div>
     </fieldset>
 </form>
 </main>

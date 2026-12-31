@@ -63,11 +63,11 @@
             <span class="hidden sm:inline">Cotizați CSV</span>
         </a>
         <div class="step-pager">
-            <a href="?year={{ year - 1 }}" class="join-item btn btn-sm btn-ghost" title="Anul anterior">
+            <a data-replace href="?year={{ year - 1 }}" class="join-item btn btn-sm btn-ghost" title="Anul anterior">
                 <span class="material-symbols-outlined text-lg">chevron_left</span>
             </a>
             <span class="join-item btn btn-sm btn-active btn-neutral pointer-events-none font-mono">{{ year }}</span>
-            <a href="?year={{ year + 1 }}" class="join-item btn btn-sm btn-ghost" title="Anul următor">
+            <a data-replace href="?year={{ year + 1 }}" class="join-item btn btn-sm btn-ghost" title="Anul următor">
                 <span class="material-symbols-outlined text-lg">chevron_right</span>
             </a>
         </div>

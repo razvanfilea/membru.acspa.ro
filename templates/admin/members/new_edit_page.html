@@ -105,9 +105,9 @@
 </form>
 
 {% if let Some(id) = member_id %}
-{% call danger_zone::danger_zone("Datele personale vor fi anonimizate, iar rezervările viitoare șterse.") %}
+{% call danger_zone::danger_zone("Datele personale vor fi anonimizate, iar rezervările viitoare șterse. Nu se poate reveni.") %}
 <button class="btn btn-error btn-soft" hx-post="/admin/members/delete/{{ id }}"
-        hx-confirm="Ești sigur că vrei să ștergi membrul '{{ values.name }}'?">
+        hx-confirm="Șterge definitiv">
     <span class="material-symbols-outlined">delete</span>
     Șterge membrul
 </button>

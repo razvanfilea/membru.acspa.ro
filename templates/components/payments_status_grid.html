@@ -130,7 +130,7 @@
                 <button
                         hx-delete="/admin/members/payments/{{ payment.id }}"
                         hx-vals='{"view_year": {{ active_year }}}'
-                        hx-confirm="Sigur vrei să ștergi această plată?"
+                        hx-confirm="Șterge plata"
                         class="md:hidden absolute top-3 right-0 btn btn-ghost btn-circle text-base-content/50 hover:text-error transition-colors z-10"
                         title="Șterge plata">
                     <span class="material-symbols-outlined">delete</span>
@@ -177,7 +177,7 @@
                     <button
                             hx-delete="/admin/members/payments/{{ payment.id }}"
                             hx-vals='{"view_year": {{ active_year }}}'
-                            hx-confirm="Sigur vrei să ștergi această plată?"
+                            hx-confirm="Șterge plata"
                             class="btn-icon-delete"
                             title="Șterge plata">
                         <span class="material-symbols-outlined">delete</span>

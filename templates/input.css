@@ -183,6 +183,14 @@
         0%, 99% { pointer-events: none; }
     }
 
+    /* In a row the prompt gets its own line, unless it covers the button */
+    .confirmation-prompt {
+        @apply basis-full;
+    }
+    .confirm-over {
+        @apply absolute z-1 rounded-field;
+    }
+
     @media (prefers-reduced-motion: no-preference) {
         /* Only colors, so nothing moves: the outlined button fills in */
         .confirmation-prompt .btn-slot {

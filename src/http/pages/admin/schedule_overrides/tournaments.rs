@@ -93,6 +93,16 @@ async fn new_tournament_page(auth_session: AuthSession) -> HttpResult {
     .try_into_response()
 }
 
+/// "1 rezervare", "5 rezervări", "20 de rezervări"
+fn count_label(count: i64) -> String {
+    let noun = match count {
+        1 => "rezervare",
+        2..20 => "rezervări",
+        _ => "de rezervări",
+    };
+    format!("{count} {noun}")
+}
+
 /// Updates the reservations after the tournament was changed inside `tx`.
 /// If that deletes a different number of them than was confirmed, it returns a confirmation prompt
 /// instead, and the caller must drop the transaction.
@@ -109,6 +119,7 @@ async fn apply_to_reservations(
     struct ConfirmDeletionsTemplate<'a> {
         message: String,
         total: i64,
+        total_label: String,
         url: &'a str,
     }
 
@@ -119,19 +130,13 @@ async fn apply_to_reservations(
     if total != 0 && confirmed_deletions != Some(total) {
         let message = deleted
             .iter()
-            .map(|(slot, count)| {
-                let noun = match count {
-                    1 => "rezervare",
-                    2..20 => "rezervări",
-                    _ => "de rezervări",
-                };
-                format!("{count} {noun} de la ora {}", slot.start_time())
-            })
+            .map(|(slot, count)| format!("{} de la ora {}", count_label(*count), slot.start_time()))
             .join(", ");
 
         return ConfirmDeletionsTemplate {
             message,
             total,
+            total_label: count_label(total),
             url,
         }
         .try_into_response()

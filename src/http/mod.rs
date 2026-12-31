@@ -8,7 +8,8 @@ use crate::utils::local_time;
 use askama::Template;
 use axum::Router;
 use axum::extract::Request;
-use axum::http::{Method, StatusCode};
+use axum::http::header::CACHE_CONTROL;
+use axum::http::{HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum_login::AuthManagerLayerBuilder;
@@ -117,6 +118,16 @@ async fn handler_404() -> impl IntoResponse {
     (StatusCode::NOT_FOUND, NotFoundTemplate.try_into_response())
 }
 
+/// The Back button would otherwise show the page as it was before a change
+async fn no_store(request: Request, next: Next) -> Response {
+    let mut response = next.run(request).await;
+    response
+        .headers_mut()
+        .entry(CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("no-store"));
+    response
+}
+
 /// Logs requests that change data or fail at info level, everything else at debug level
 async fn log_response(request: Request, next: Next) -> Response {
     let is_read_only = matches!(
@@ -184,7 +195,7 @@ pub async fn http_server(app_state: AppState, session_store: SqliteStore) {
 
     let app = Router::new()
         .nest_service("/assets", tower_http::services::ServeDir::new("assets"))
-        .merge(pages::router())
+        .merge(pages::router().layer(middleware::from_fn(no_store)))
         .with_state(app_state)
         .fallback(handler_404)
         .layer(CatchPanicLayer::custom(handle_panic))

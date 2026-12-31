@@ -86,10 +86,6 @@
         cell.setAttribute('aria-pressed', 'true');
     }
 
-    function clearConfirmations() {
-        document.querySelectorAll('#hours .confirmation').forEach(slot => slot.replaceChildren());
-    }
-
     function askToCancel(button, templateId) {
         const prompt = document.getElementById(templateId).content.cloneNode(true);
         clearConfirmations();
@@ -113,11 +109,6 @@
 
         const { selected_date } = JSON.parse(selected.getAttribute('hx-vals'));
         e.detail.connection.socket.send(JSON.stringify({ selected_date, resync: true }));
-    });
-
-    // The socket is closed for good when the browser keeps the page for the Back button
-    window.addEventListener('pageshow', (e) => {
-        if (e.persisted) window.location.reload();
     });
 </script>
 {% endblock %}
