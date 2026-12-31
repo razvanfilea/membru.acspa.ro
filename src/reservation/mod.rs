@@ -15,7 +15,8 @@ use time::{Date, Duration, OffsetDateTime};
 use tracing::{error, info};
 
 pub use cancel::{
-    cancel_reservation, is_cancellable_at, promote_waiting, remove_upcoming_reservations,
+    cancel_reservation, is_cancellable_at, is_in_waiting, promote_waiting,
+    remove_upcoming_reservations,
 };
 
 pub const HISTORY_RETENTION_DAYS: i64 = 90;

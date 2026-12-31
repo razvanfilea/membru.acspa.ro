@@ -133,6 +133,31 @@
                 </div>
             </div>
         </div>
+
+        <div class="flex flex-col gap-1">
+            <p class="text-xs uppercase font-bold tracking-wider text-base-content/60">Rezervări viitoare</p>
+
+            <div class="flex flex-col">
+                {% for reservation in upcoming %}
+                <div class="reservation-row flex items-center gap-3 py-1.5">
+                    <p class="grow">
+                        {{ date_formats::weekday_as_str(reservation.date.weekday()) }}, {{ reservation.date.to_readable() }},
+                        <b>{{ reservation.hour }}:{{ format!("{:02}", reservation.start_minute.unwrap_or_default()) }}</b>
+                        {% if reservation.as_guest %}<span class="text-info">Ca invitat</span>{% endif %}
+                        {% if reservation.in_waiting %}<span class="text-warning">În așteptare</span>{% endif %}
+                    </p>
+                    <button class="btn btn-ghost btn-sm text-error"
+                            hx-target="closest .reservation-row"
+                            hx-swap="delete"
+                            hx-confirm="Sigur vrei să anulezi rezervarea?"
+                            hx-delete="/reservation?date={{ reservation.date.to_iso() }}&hour={{ reservation.hour }}{% if reservation.in_waiting %}&in_waiting=true{% endif %}">
+                        Anulează
+                    </button>
+                </div>
+                {% endfor %}
+                <p class="hidden only:block text-base-content/60">Nu ai nicio rezervare viitoare</p>
+            </div>
+        </div>
     </section>
 
     {% if let Some(status_grid) = status_grid %}

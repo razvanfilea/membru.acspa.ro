@@ -2,14 +2,16 @@
 {% import "admin/guests/add_guest_form.html" as add_guest %}
 {% import "admin/guests/add_team_form.html" as add_team %}
 
-{% macro res_btn(index, id, res) %}
-<button {% if id != "cancelled" %} popovertarget="popover_{{ id }}_{{ slot.slot.hour() }}_{{ index }}"{% endif %}
+{% macro res_btn(index, res) %}
+{% let is_own = enable_editing && res.has_account && res.user_id == user.id %}
+{% let can_cancel = enable_editing && (user.admin_panel_access || user.id == res.user_id) %}
+<button {% if can_cancel %}onclick="askToCancel(this, 'cancel_{{ res.rowid }}')"{% endif %}
         class="btn-reservation
     {{ color_mapper::map_rust_color(res.color) }}
-    {% if id == "cancelled" %}border-2 border-error/90 opacity-75{% endif %}
-    {% if id == "waiting" %}border-2 border-warning{% endif %}">
+    {% if res.waiting %}border-2 border-warning{% endif %}
+    {% if is_own %}reservation-own font-extrabold ring-2 ring-white{% endif %}">
 
-    {{ index }}. {{ res.name }}
+    {{ index }}. {{ res.name }}{% if is_own %} (tu){% endif %}
 
     {% if res.has_key %}
     <span class="material-symbols-outlined">vpn_key</span>
@@ -20,18 +22,25 @@
     {% endif %}
 </button>
 
-{% if id != "cancelled" && enable_editing && (user.admin_panel_access || user.id == res.user_id) %}
-<div id="popover_{{ id }}_{{ slot.slot.hour() }}_{{ index }}" class="rounded-2xl" popover>
-    <div class="p-6 flex flex-col gap-4">
-        <p>Rezervarea de la ora <b>{{ slot.slot.hour() }}</b> pe numele <b>{{ res.name }}</b></p>
-
-        <button class="btn btn-error"
-                hx-delete='/reservation?date={{ selected_date }}&hour={{ slot.slot.hour() }}&user_id={{ res.user_id }}
-{%- if let Some(created_for) = res.created_for %}&created_for={{ created_for|urlencode }}{% endif %}'>
-            Anulează
-        </button>
+{% if can_cancel %}
+<template id="cancel_{{ res.rowid }}">
+    <div class="confirmation-prompt flex flex-col gap-2">
+        <div class="flex items-center gap-2">
+            <button class="btn-slot btn-error px-3 min-w-0 shrink"
+                    hx-target="closest .confirmation"
+                    hx-delete='/reservation?date={{ selected_date }}&hour={{ slot.slot.hour() }}&user_id={{ res.user_id }}
+{%- if let Some(created_for) = res.created_for %}&created_for={{ created_for|urlencode }}{% else if res.waiting %}&in_waiting=true{% endif %}'>
+                <span class="truncate">{% if is_own && res.waiting %}Confirmă ieșirea{% else if is_own %}Confirmă anularea{% else %}Anulează {{ res.name }}{% endif %}</span>
+            </button>
+            <button class="btn-slot btn-outline px-3" onclick="clearConfirmations()">Înapoi</button>
+        </div>
+        {% if res.has_account && !res.waiting %}
+        <p class="text-sm text-base-content/70">
+            {% if is_own %}Nu te vei mai putea înscrie la această oră.{% else %}Nu se va mai putea înscrie la această oră.{% endif %}
+        </p>
+        {% endif %}
     </div>
-</div>
+</template>
 {% endif %}
 
 {% endmacro %}
@@ -42,24 +51,28 @@
     {% endif %}
     <div class="divided-grid">
     {% for slot in reservation_hours.hours %}
-    <div hx-vals:inherited:append='{"hour": {{ slot.slot.hour() }} }' class="flex flex-col gap-2 sm:gap-3
+    <div id="slot_{{ slot.slot.hour() }}" hx-vals:inherited:append='{"hour": {{ slot.slot.hour() }}}' class="flex flex-col gap-2 py-3
         {% if slot.slot.is_tournament %}border-l-6 border-l-warning pl-3 sm:pl-4{% endif %}">
         {% if slot.slot.is_tournament %}
         <h4 class="flex items-center gap-2 text-lg font-bold text-warning">
             <span class="material-symbols-outlined">trophy</span>
             <span class="grow min-w-0 wrap-break-word">{{ reservation_hours.description.as_deref().unwrap_or("Turneu") }}</span>
-            {% if let Some(capacity) = slot.slot.capacity && let Ok(reservations) = slot.reservations %}
-            <span class="text-sm font-normal text-base-content/80 text-nowrap">{{ reservations.active.len() }} / {{ capacity }} locuri</span>
-            {% endif %}
         </h4>
         {% endif %}
-        <h5 class="font-semibold">Ora {{ slot.slot.start_time() }} - {{ slot.slot.end_time() }}</h5>
+        <div class="flex items-baseline gap-3">
+            <h5 class="font-semibold">{{ slot.slot.start_time() }} - {{ slot.slot.end_time() }}</h5>
+            {% if let Ok(reservations) = slot.reservations %}
+            <span class="text-sm text-nowrap {% if slot.is_full() %}text-warning{% else %}text-base-content/60{% endif %}">
+                {{ reservations.active.len() }} / {{ slot.capacity }} locuri
+            </span>
+            {% endif %}
+        </div>
 
         {% if let Ok(reservations) = slot.reservations %}
         {% if !reservations.active.is_empty() %}
-        <div class="flex flex-row flex-wrap gap-1 items-center">
+        <div class="flex flex-row flex-wrap gap-1 items-center pl-1">
             {% for res in reservations.active %}
-            {{ res_btn(loop.index, "reservation", res) }}
+            {{ res_btn(loop.index, res) }}
             {% endfor %}
         </div>
         {% endif %}
@@ -69,7 +82,7 @@
         <p class="text-error font-semibold">{{ restriction }}</p>
 
         {% if enable_editing && let Some(trainer_id) = slot.trainer_id && (user.admin_panel_access || user.id == *trainer_id) %}
-        <button class="btn btn-md btn-outline btn-error w-fit" hx-swap="none"
+        <button class="btn-slot btn-outline btn-error w-fit" hx-swap="none"
                 hx-confirm="Sigur vrei să anulezi antrenamentul? Ora va putea fi rezervată din nou."
                 hx-delete="/training?selected_date={{ selected_date.to_iso() }}&hour={{ slot.slot.hour() }}">
             Anulează antrenamentul
@@ -79,25 +92,21 @@
 
         {% if let Ok(reservations) = slot.reservations %}
         {% if !reservations.waiting.is_empty() %}
-        <hr class="border-dashed border-base-content/30">
-
-        <div class="flex flex-row flex-wrap gap-2 items-center">
-            <p class="text-warning underline">În așteptare:</p>
+        <div class="flex flex-row flex-wrap gap-1 items-center pl-1">
+            <p class="text-sm text-warning -ml-1 mr-1">În așteptare</p>
             {% for res in reservations.waiting %}
-            {{ res_btn(loop.index, "waiting", res) }}
+            {{ res_btn(loop.index, res) }}
             {% endfor %}
         </div>
         {% endif %}
 
         {% if !reservations.cancelled.is_empty() %}
-        <hr class="border-dashed border-base-content/30">
-
-        <div class="flex flex-row flex-wrap gap-2 items-center">
-            <p class="text-error underline">Retrași:</p>
-            {% for res in reservations.cancelled %}
-            {{ res_btn(loop.index, "cancelled", res) }}
-            {% endfor %}
-        </div>
+        <p class="py-1 text-base-content/70">
+            <b>Retrași:</b>
+            {% for res in reservations.cancelled -%}
+            {{ res.name }}{% if enable_editing && res.has_account && res.user_id == user.id %} (tu){% endif %}{% if !loop.last %}, {% endif %}
+            {%- endfor %}
+        </p>
         {% endif %}
 
         {% endif %}
@@ -108,39 +117,48 @@
         {% else if reservation_hours.has_drawn_teams(slot.slot) %}
         <p class="text-sm text-base-content/70">Turneu de dublu. Te înscrii singur, echipele se trag la sorți.</p>
         {% endif %}
-        <div class="flex flex-row flex-wrap gap-2">
-            {% if !reservation_hours.is_for_teams(slot.slot) %}
-            <input name="reservation" type="radio" autocomplete="off"
-                   aria-label="{% if slot.slot.is_tournament %}Înscrie-te la turneu{% else %}Rezervare{% endif %}"
-                   hx-post="/choose_hour" hx-target="#confirmation" hx-swap="outerHTML show:bottom"
-                   class="btn btn-md btn-outline w-fit {% if slot.slot.is_tournament %}btn-warning{% else %}btn-accent{% endif %}"/>
+        <div class="slot-actions flex flex-row flex-wrap gap-2">
+            {% if !reservation_hours.is_for_teams(slot.slot) && !slot.has_user(user) %}
+            <button hx-post="/choose_hour" hx-target="#confirmation_{{ slot.slot.hour() }}" hx-sync="#day_panel:replace"
+                    onclick="clearConfirmations()"
+                    class="btn-slot btn-outline w-fit {% if slot.slot.is_tournament %}btn-warning{% else %}btn-accent{% endif %}">
+                {% if slot.joins_waiting(*has_member_reservations) %}Intră în așteptare{% else if slot.slot.is_tournament %}Înscrie-te la turneu{% else %}Rezervare{% endif %}
+            </button>
+            {% endif %}
+
+            {% if let Some(own) = slot.own_reservation(user) %}
+            <button class="btn-slot btn-outline btn-error" onclick="askToCancel(this, 'cancel_{{ own.rowid }}')">
+                {% if own.waiting %}Ieși din așteptare{% else %}Anulează rezervarea{% endif %}
+            </button>
             {% endif %}
 
             {% if user.admin_panel_access %}
             {% if reservation_hours.is_for_teams(slot.slot) %}
-            <button class="btn btn-md btn-outline btn-info" popovertarget="popover_create_team">
+            <button class="btn-slot btn-outline btn-info" popovertarget="popover_create_team">
                 Adaugă echipă
             </button>
             {% else %}
-            <button class="btn btn-md btn-outline btn-info" popovertarget="popover_create_guest_{{ slot.slot.hour() }}">
+            <button class="btn-slot btn-outline btn-info" popovertarget="popover_create_guest_{{ slot.slot.hour() }}">
                 Adaugă invitat
             </button>
             {% endif %}
             {% endif %}
 
             {% if user.can_block_hours && !slot.slot.is_tournament %}
-            <button class="btn btn-md btn-outline btn-info" hx-post="/training" hx-swap="none">
+            <button class="btn-slot btn-outline btn-info" hx-post="/training" hx-swap="none">
                 Blochează pentru antrenament
             </button>
             {% endif %}
         </div>
+        {# Kept when the hours are redrawn, so an open prompt stays #}
+        <div id="confirmation_{{ slot.slot.hour() }}" class="confirmation empty:hidden" hx-morph-skip-children></div>
 
         {% if user.admin_panel_access %}
         {% let guest_date = selected_date.to_iso() %}
         {% let guest_hour = slot.slot.hour() %}
         {% let guest_form_id = format!("home_guest_{}", guest_hour) %}
         {% if reservation_hours.is_for_teams(slot.slot) %}
-        <div id="popover_create_team" class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
+        <div id="popover_create_team" hx-morph-skip class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
             <p class="mb-4">Adaugă o echipă la turneu</p>
             {% call add_team::form() %}
             <input type="hidden" name="date" value="{{ guest_date }}">
@@ -148,7 +166,7 @@
             {% endcall %}
         </div>
         {% else %}
-        <div id="popover_create_guest_{{ slot.slot.hour() }}" class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
+        <div id="popover_create_guest_{{ slot.slot.hour() }}" hx-morph-skip class="rounded-2xl p-6 w-80 max-w-[90vw] max-sm:mt-4" popover>
             <p class="mb-4">Adaugă un invitat la ora <b>{{ guest_hour }}</b></p>
             {% call add_guest::form(guest_form_id) %}
             <input type="hidden" name="date" value="{{ guest_date }}">

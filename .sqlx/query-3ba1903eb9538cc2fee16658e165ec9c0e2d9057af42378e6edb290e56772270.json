@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "select distinct date as \"date: Date\" from reservations\n             where user_id = $1 and cancelled = false and created_for is null and date between $2 and $3",
+  "describe": {
+    "columns": [
+      {
+        "name": "date: Date",
+        "ordinal": 0,
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "date"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3ba1903eb9538cc2fee16658e165ec9c0e2d9057af42378e6edb290e56772270"
+}

@@ -22,7 +22,6 @@ use axum::routing::{delete, get, post};
 use axum::{Form, Router};
 use serde::Deserialize;
 use sqlx::query;
-use time::Date;
 use tracing::{error, info};
 
 mod panels;
@@ -78,7 +77,7 @@ async fn index(State(state): State<AppState>, auth_session: AuthSession) -> Http
     let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let has_paid = check_user_has_paid(&state.read_pool, &auth_user).await?;
     let banner = BannerTemplate::render(&state, &auth_user).await?;
-    let calendar = CalendarTemplate::render(&state, current_date, current_date).await?;
+    let calendar = CalendarTemplate::render(&state, &auth_user, current_date, current_date).await?;
     let day_panel = DayPanelTemplate::render(&state, current_date, &auth_user, has_paid)
         .await
         .or_bail("Orele nu au putut fi încărcate")?;
@@ -104,7 +103,6 @@ struct HourQuery {
 #[derive(Template)]
 #[template(path = "home/reservation_confirmed.html")]
 struct ConfirmedTemplate {
-    successful: bool,
     message_color: CssColor,
     message: String,
 }
@@ -116,19 +114,13 @@ async fn hour_picker(
 ) -> HttpResult {
     #[derive(Template)]
     #[template(path = "home/reservation_confirm_card.html")]
-    struct ConfirmationPromptTemplate<'a> {
-        selected_date: Date,
-        hour: u8,
+    struct ConfirmationPromptTemplate {
         start_time: String,
-        end_time: String,
-        location_name: &'a str,
+        in_waiting: bool,
     }
 
     let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let selected_date = *query.selected_date;
-
-    let structure =
-        DayStructure::fetch_or_default(&state.read_pool, selected_date, &state.location).await?;
 
     let mut tx = state.read_pool.begin().await?;
 
@@ -147,20 +139,19 @@ async fn hour_picker(
         ConfirmedTemplate {
             message: e.to_string(),
             message_color: get_reservation_result_color(&is_possible),
-            successful: false,
         }
         .try_into_response()
     } else {
+        let structure =
+            DayStructure::fetch_or_default(&state.read_pool, selected_date, &state.location)
+                .await?;
         let slot = structure
             .slot_at(query.hour)
             .or_bail("Ora selectată nu mai este disponibilă")?;
 
         ConfirmationPromptTemplate {
-            selected_date,
-            hour: query.hour,
             start_time: slot.start_time(),
-            end_time: slot.end_time(),
-            location_name: state.location.name.as_ref(),
+            in_waiting: matches!(is_possible, Ok(ReservationSuccess::InWaiting { .. })),
         }
         .try_into_response()
     }
@@ -201,16 +192,16 @@ async fn confirm_reservation(
             match success {
                 ReservationSuccess::Reservation { .. } => format!(
                     "Ai rezervare pe data de <b>{}</b> de la ora <b>{start_time}</b>",
-                    selected_date
+                    selected_date.to_readable()
                 ),
                 ReservationSuccess::Guest => format!(
                     "Ai fost înscris ca invitat pe data de <b>{}</b> de la ora <b>{start_time}</b>",
-                    selected_date
+                    selected_date.to_readable()
                 ),
                 ReservationSuccess::InWaiting { as_guest } => format!(
                     "Ești in așteptare{} pentru data de <b>{}</b> de la ora <b>{start_time}</b>",
                     if *as_guest { " ca și invitat" } else { "" },
-                    selected_date
+                    selected_date.to_readable()
                 ),
             }
         }
@@ -226,7 +217,6 @@ async fn confirm_reservation(
     };
 
     ConfirmedTemplate {
-        successful: result.is_ok(),
         message_color: get_reservation_result_color(&result),
         message,
     }
@@ -239,6 +229,9 @@ struct CancelReservationQuery {
     hour: u8,
     user_id: Option<i64>,
     created_for: Option<String>,
+    /// The user was told that they only leave the waiting list
+    #[serde(default)]
+    in_waiting: bool,
 }
 
 async fn cancel_reservation(
@@ -264,7 +257,14 @@ async fn cancel_reservation(
         ));
     }
 
-    let tx = state.write_pool.begin().await?;
+    let mut tx = state.write_pool.begin().await?;
+    if query.in_waiting
+        && !reservation::is_in_waiting(tx.as_mut(), &state.location, date, query.hour, user_id)
+            .await?
+    {
+        return Err(bail("Rezervarea nu mai este în așteptare"));
+    }
+
     let reservation_cancelled = reservation::cancel_reservation(
         tx,
         &state.location,
@@ -289,7 +289,7 @@ async fn cancel_reservation(
     );
 
     if !reservation_cancelled {
-        return Ok(StatusCode::BAD_REQUEST.into_response());
+        return Err(bail("Rezervarea a fost deja anulată"));
     }
 
     let _ = state.reservation_notifier.send(());

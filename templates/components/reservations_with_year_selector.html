@@ -48,7 +48,9 @@
         {% if reservations.is_empty() %}
         {{ empty_state::simple("event_busy", format!("Nu sunt rezervări în {}", active_year)) }}
         {% else %}
-        {% include "components/reservations_list.html" %}
+        <div class="flex flex-col divide-y divide-base-content/10">
+            {% include "components/reservations_list.html" %}
+        </div>
         {% endif %}
     </div>
 </section>

@@ -8,10 +8,10 @@ use crate::http::response::hx_refresh;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::role::UserRole;
 use crate::model::user::UserDetails;
-use crate::model::user_reservation::{GroupedUserReservations, ReservationsCount};
+use crate::model::user_reservation::{GroupedUserReservations, ReservationsCount, UserReservation};
 use crate::mp::{Mp, MpRanking};
 use crate::utils::date_formats::DateFormatExt;
-use crate::utils::{date_formats, local_date};
+use crate::utils::{date_formats, local_date, local_time};
 use askama::Template;
 use axum::Form;
 use axum::extract::{Path, Query, State};
@@ -24,6 +24,7 @@ pub async fn profile_page(auth_session: AuthSession, State(state): State<AppStat
     struct ProfileTemplate {
         user: UserDetails,
         mp: Option<Mp>,
+        upcoming: Vec<UserReservation>,
         reservations: Vec<GroupedUserReservations>,
         show_cancelled: bool,
         this_weeks_reservations: ReservationsCount,
@@ -49,7 +50,8 @@ pub async fn profile_page(auth_session: AuthSession, State(state): State<AppStat
     };
 
     ProfileTemplate {
-        reservations: GroupedUserReservations::fetch_for_user_year(
+        upcoming: UserReservation::fetch_upcoming(&state.read_pool, user.id, local_time()).await?,
+        reservations: GroupedUserReservations::fetch_past(
             &state.read_pool,
             user.id,
             false,
@@ -95,7 +97,7 @@ pub async fn profile_reservations(
     let current_year = local_date().year();
 
     ProfileTemplate {
-        reservations: GroupedUserReservations::fetch_for_user_year(
+        reservations: GroupedUserReservations::fetch_past(
             &state.read_pool,
             user.id,
             query.show_cancelled,
@@ -121,7 +123,6 @@ pub async fn profile_reservations_year(
     struct ReservationsTemplate {
         member: UserDetails,
         reservations: Vec<GroupedUserReservations>,
-        allow_reservation_cancellation: bool,
         current_year: i32,
         selected_year: i32,
         show_cancelled: bool,
@@ -133,7 +134,7 @@ pub async fn profile_reservations_year(
     let current_year = local_date().year();
 
     ReservationsTemplate {
-        reservations: GroupedUserReservations::fetch_for_user_year(
+        reservations: GroupedUserReservations::fetch_past(
             &state.read_pool,
             user.id,
             query.show_cancelled,
@@ -141,7 +142,6 @@ pub async fn profile_reservations_year(
         )
         .await?,
         member: user,
-        allow_reservation_cancellation: true,
         show_cancelled: query.show_cancelled,
         current_year,
         selected_year: year,

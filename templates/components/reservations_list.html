@@ -1,6 +1,10 @@
 {% for group in reservations %}
-<div class="flex flex-col">
-    <p class="text-xl font-medium mb-1">{{ date_formats::month_as_str(group.month) }} {{ group.year }}</p>
+<details class="group">
+    <summary class="flex items-center gap-2 py-3 cursor-pointer list-none">
+        <span class="grow font-medium">{{ date_formats::month_as_str(group.month) }} {{ group.year }}</span>
+        <span class="text-sm text-base-content/60">{{ group.reservations.len() }}</span>
+        <span class="material-symbols-outlined text-base-content/60 transition-transform group-open:rotate-180">expand_more</span>
+    </summary>
 
     <div class="divided-grid">
     {% for reservation in group.reservations %}
@@ -19,18 +23,11 @@
 
         {% if reservation.cancelled %}
         <span>Anulată</span>
-        {% else if allow_reservation_cancellation && reservation.is_cancellable() %}
-        <button
-                class="btn btn-soft btn-warning"
-                hx-target="closest .reservation-row"
-                hx-confirm="Sigur vrei să anulezi rezervarea?"
-                hx-delete="/reservation?date={{ reservation.date.to_iso() }}&hour={{ reservation.hour }}">Anulează
-        </button>
         {% endif %}
     </div>
 
     {% endfor %}
     </div>
 
-</div>
+</details>
 {% endfor %}

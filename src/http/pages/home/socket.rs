@@ -7,7 +7,9 @@ use crate::http::pages::home::panels::{
 };
 use crate::http::pages::home::reservation_hours::ReservationHours;
 use crate::http::pages::notification_template::NotificationBubbleResponse;
+use crate::model::role::UserRole;
 use crate::model::user::User;
+use crate::model::user_reservation::ReservationsCount;
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::{CssColor, local_date};
 use askama::Template;
@@ -64,6 +66,8 @@ pub struct HoursTemplate<'a> {
     selected_date: Date,
     user: &'a User,
     enable_editing: bool,
+    /// Whether the user has member reservations left in that week
+    has_member_reservations: bool,
 }
 
 impl<'a> HoursTemplate<'a> {
@@ -77,6 +81,11 @@ impl<'a> HoursTemplate<'a> {
             .await
             .inspect_err(|e| error!("Database error fetching reservation hours: {e}"))
             .ok()?;
+        let has_member_reservations = enable_editing
+            && has_member_reservations(state, user, selected_date)
+                .await
+                .inspect_err(|e| error!("Database error counting the reservations: {e}"))
+                .ok()?;
 
         Some(
             Self {
@@ -84,10 +93,17 @@ impl<'a> HoursTemplate<'a> {
                 selected_date,
                 user,
                 enable_editing,
+                has_member_reservations,
             }
             .to_string(),
         )
     }
+}
+
+async fn has_member_reservations(state: &AppState, user: &User, date: Date) -> sqlx::Result<bool> {
+    let role = UserRole::fetch_by_user_id(&state.read_pool, user.id).await?;
+    let count = ReservationsCount::fetch_user_week(&state.read_pool, user, date).await?;
+    Ok(count.member < role.reservations)
 }
 
 async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
@@ -153,9 +169,9 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
 
                 // The calendar is replaced too, its counts and the week window may have changed.
                 // The whole panel is only replaced when something other than the hours changed,
-                // so a confirmation prompt that is open stays
+                // the hours are morphed so an open prompt or form stays
                 let can_reserve = user.is_active && has_paid;
-                let Ok(calendar) = CalendarTemplate::render(&state, today, clamped).await else {
+                let Ok(calendar) = CalendarTemplate::render(&state, &user, today, clamped).await else {
                     error!("Database error fetching the calendar");
                     continue;
                 };
@@ -170,7 +186,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
                 } else if can_reserve {
                     HoursTemplate::create_response(&state, clamped, &user, true)
                         .await
-                        .map(|html| partial("hours", &html))
+                        .map(|html| partial_with("hours", "outerMorph", &html))
                 } else {
                     Some(String::new())
                 };
@@ -214,7 +230,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
                 if selected_date == requested && !ws_message.resync {
                     panel
                 } else {
-                    match CalendarTemplate::render(&state, today, selected_date).await {
+                    match CalendarTemplate::render(&state, &user, today, selected_date).await {
                         Ok(calendar) => partial("home_calendar", &calendar) + &panel,
                         Err(e) => {
                             error!("Database error fetching the calendar: {e}");
@@ -232,7 +248,11 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
 }
 
 fn partial(id: &str, html: &str) -> String {
-    format!(r##"<hx-partial hx-target="#{id}" hx-swap="outerHTML">{html}</hx-partial>"##)
+    partial_with(id, "outerHTML", html)
+}
+
+fn partial_with(id: &str, swap: &str, html: &str) -> String {
+    format!(r##"<hx-partial hx-target="#{id}" hx-swap="{swap}">{html}</hx-partial>"##)
 }
 
 /// Reads the account again, so a deactivation or a missed payment applies without reconnecting

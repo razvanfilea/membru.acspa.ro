@@ -1,6 +1,6 @@
 use crate::model::day_structure::DayStructure;
 use crate::model::location::Location;
-use sqlx::{SqliteConnection, SqliteTransaction, query, query_scalar};
+use sqlx::{SqliteConnection, SqliteExecutor, SqliteTransaction, query, query_scalar};
 use time::{Date, OffsetDateTime};
 use tracing::info;
 
@@ -15,6 +15,25 @@ pub fn is_cancellable_at(
     let slot_start = i64::from(hour) * 60 + start_minute.unwrap_or(0);
     let current = i64::from(now.hour()) * 60 + i64::from(now.minute());
     date > today || (date == today && slot_start > current)
+}
+
+pub async fn is_in_waiting(
+    executor: impl SqliteExecutor<'_>,
+    location: &Location,
+    date: Date,
+    hour: u8,
+    user_id: i64,
+) -> sqlx::Result<bool> {
+    query_scalar!(
+        r#"select exists(select 1 from reservations where date = $1 and hour = $2 and user_id = $3 and location = $4
+            and created_for is null and cancelled = false and in_waiting = true) as "exists!: bool""#,
+        date,
+        hour,
+        user_id,
+        location.id
+    )
+    .fetch_one(executor)
+    .await
 }
 
 pub async fn cancel_reservation(
@@ -77,6 +96,18 @@ async fn cancel_reservation_in(
     if rows != 1 {
         return Ok(false);
     }
+
+    // Leaving the waiting list isn't final. The history already has the cancellation
+    query!(
+        "delete from reservations where date = $1 and hour = $2 and user_id = $3 and location = $4
+            and created_for is null and cancelled = true and in_waiting = true",
+        date,
+        hour,
+        user_id,
+        location.id
+    )
+    .execute(&mut *tx)
+    .await?;
 
     let day_structure = DayStructure::fetch_or_default(&mut *tx, date, location).await?;
 

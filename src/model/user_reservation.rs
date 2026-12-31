@@ -4,7 +4,8 @@ use crate::reservation::is_cancellable_at;
 use crate::utils::dates::YearMonth;
 use crate::utils::local_time;
 use itertools::Itertools;
-use sqlx::{SqliteExecutor, query, query_as};
+use sqlx::{SqliteExecutor, query, query_as, query_scalar};
+use std::collections::HashSet;
 use time::{Date, Month, OffsetDateTime};
 pub struct UserReservation {
     pub date: Date,
@@ -25,16 +26,16 @@ impl UserReservation {
             && is_cancellable_at(self.date, self.hour as u8, self.start_minute, local_time())
     }
 
-    /// The user's first reservation that has not started yet, including the ones in waiting
-    pub async fn fetch_next(
+    /// The user's reservations that have not started yet, including the ones in waiting
+    pub async fn fetch_upcoming(
         executor: impl SqliteExecutor<'_>,
         user_id: i64,
         now: OffsetDateTime,
-    ) -> sqlx::Result<Option<Self>> {
+    ) -> sqlx::Result<Vec<Self>> {
         let today = now.date();
         let upcoming = query_as!(
             Self,
-            "select r.date, r.hour, a.slots_start_minute as 'start_minute?', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r
+            "select r.date, r.hour, case when r.hour = a.slots_start_hour then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r
              left join alternative_days a on a.date = r.date
              where user_id = $1 and cancelled = false and created_for is null and r.date >= $2
              order by r.date, r.hour",
@@ -46,7 +47,36 @@ impl UserReservation {
 
         Ok(upcoming
             .into_iter()
-            .find(|res| is_cancellable_at(res.date, res.hour as u8, res.start_minute, now)))
+            .filter(|res| is_cancellable_at(res.date, res.hour as u8, res.start_minute, now))
+            .collect())
+    }
+
+    pub async fn fetch_next(
+        executor: impl SqliteExecutor<'_>,
+        user_id: i64,
+        now: OffsetDateTime,
+    ) -> sqlx::Result<Option<Self>> {
+        let upcoming = Self::fetch_upcoming(executor, user_id, now).await?;
+        Ok(upcoming.into_iter().next())
+    }
+
+    pub async fn fetch_days(
+        executor: impl SqliteExecutor<'_>,
+        user_id: i64,
+        from: Date,
+        to: Date,
+    ) -> sqlx::Result<HashSet<Date>> {
+        let days = query_scalar!(
+            r#"select distinct date as "date: Date" from reservations
+             where user_id = $1 and cancelled = false and created_for is null and date between $2 and $3"#,
+            user_id,
+            from,
+            to
+        )
+        .fetch_all(executor)
+        .await?;
+
+        Ok(days.into_iter().collect())
     }
 
     pub async fn delete_on_day(
@@ -72,6 +102,21 @@ pub struct GroupedUserReservations {
 }
 
 impl GroupedUserReservations {
+    /// Same as [`Self::fetch_for_user_year`], without the ones from [`UserReservation::fetch_upcoming`]
+    pub async fn fetch_past(
+        executor: impl SqliteExecutor<'_>,
+        user_id: i64,
+        cancelled: bool,
+        year: i32,
+    ) -> sqlx::Result<Vec<Self>> {
+        let mut months = Self::fetch_for_user_year(executor, user_id, cancelled, year).await?;
+        for month in &mut months {
+            month.reservations.retain(|res| !res.is_cancellable());
+        }
+        months.retain(|month| !month.reservations.is_empty());
+        Ok(months)
+    }
+
     pub async fn fetch_for_user_year(
         executor: impl SqliteExecutor<'_>,
         user_id: i64,

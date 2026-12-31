@@ -484,6 +484,51 @@ mod cancellation {
     }
 
     #[sqlx::test]
+    async fn leaving_the_waiting_list_allows_joining_again(pool: SqlitePool) -> sqlx::Result<()> {
+        let (location, user_1, user_2, user_3) = setup(&pool, 1, 0).await?;
+        let now = datetime!(2024-07-11 10:00:00 +00:00:00);
+        let date = date!(2024 - 07 - 11);
+
+        for user in [&user_1, &user_2, &user_3] {
+            create_reservation(&pool, &location, now, user, date, 18, None)
+                .await
+                .unwrap();
+        }
+        assert!(!is_in_waiting(&pool, &location, date, 18, user_1.id).await?);
+        assert!(is_in_waiting(&pool, &location, date, 18, user_2.id).await?);
+
+        let tx = pool.begin().await?;
+        assert!(cancel_reservation(tx, &location, date, 18, user_2.id, None, user_2.id).await?);
+        let events = query_scalar!(
+            "select event from reservation_history where user_id = $1 order by id",
+            user_2.id
+        )
+        .fetch_all(&pool)
+        .await?;
+        assert_eq!(events, ["created", "cancelled"]);
+
+        assert_eq!(
+            create_reservation(&pool, &location, now, &user_2, date, 18, None).await,
+            Ok(ReservationSuccess::InWaiting { as_guest: false })
+        );
+        // created_at only has seconds, so make sure that the second sign-up is later
+        query!(
+            "update reservations set created_at = datetime(created_at, '+1 minute') where user_id = $1",
+            user_2.id
+        )
+        .execute(&pool)
+        .await?;
+
+        // The place goes to the one who stayed on the list
+        let tx = pool.begin().await?;
+        assert!(cancel_reservation(tx, &location, date, 18, user_1.id, None, user_1.id).await?);
+        assert!(!is_in_waiting(&pool, &location, date, 18, user_3.id).await?);
+        assert!(is_in_waiting(&pool, &location, date, 18, user_2.id).await?);
+
+        Ok(())
+    }
+
+    #[sqlx::test]
     async fn cancel_hard_deletes_named_guests(pool: SqlitePool) -> sqlx::Result<()> {
         let (location, user, _, _) = setup(&pool, 1, 0).await?;
         let date = date!(2024 - 07 - 11);
@@ -1179,7 +1224,7 @@ mod history {
         let tx = pool.begin().await?;
         assert!(cancel_reservation(tx, &location, date, 18, user_3.id, None, user_3.id).await?);
 
-        assert_eq!(delete_expired_waiting(&pool, date, 18).await?, 2);
+        assert_eq!(delete_expired_waiting(&pool, date, 18).await?, 1);
 
         let history = fetch_history(&pool).await?;
         assert_eq!(

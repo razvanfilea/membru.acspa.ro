@@ -163,6 +163,68 @@
         @apply btn btn-sm rounded-full text-white items-center;
     }
 
+    /* Between btn-sm and btn-md */
+    .btn-slot {
+        @apply btn;
+        --size: calc(var(--size-field, 0.25rem) * 9);
+        --fontsize: 0.8125rem;
+    }
+
+    /* The prompt replaces the buttons that opened it */
+    .slot-actions:has(+ .confirmation button),
+    .slot-actions:not(:has(*)) {
+        @apply hidden!;
+    }
+    /* It appears under the finger, so it ignores the second tap of a double tap */
+    .confirmation-prompt {
+        animation: ignore-taps 0.3s;
+    }
+    @keyframes ignore-taps {
+        0%, 99% { pointer-events: none; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        /* Only colors, so nothing moves: the outlined button fills in */
+        .confirmation-prompt .btn-slot {
+            animation: fill-in 0.25s ease-out;
+        }
+        .confirmation-prompt .btn-outline,
+        .confirmation-prompt p,
+        p.confirmation-prompt {
+            animation: color-in 0.25s ease-out;
+        }
+        #hours {
+            animation: fade-in 0.2s ease-out;
+        }
+        .reservation-own {
+            animation: pop-in 0.25s ease-out;
+        }
+        details.group {
+            interpolate-size: allow-keywords;
+
+            &::details-content {
+                height: 0;
+                overflow: clip;
+                transition: height 0.2s ease-out, content-visibility 0.2s allow-discrete;
+            }
+            &[open]::details-content {
+                height: auto;
+            }
+        }
+    }
+    @keyframes fade-in {
+        from { opacity: 0; }
+    }
+    @keyframes fill-in {
+        from { background-color: transparent; color: var(--btn-color, currentColor); }
+    }
+    @keyframes color-in {
+        from { border-color: transparent; color: transparent; }
+    }
+    @keyframes pop-in {
+        from { opacity: 0; scale: 0.8; }
+    }
+
     .home-banner {
         @apply relative overflow-hidden rounded-2xl bg-primary text-primary-content
                flex flex-col gap-2 p-4 sm:px-6 sm:py-5;
@@ -208,6 +270,9 @@
         @apply aspect-square sm:aspect-auto sm:h-16 w-full flex flex-col items-center sm:items-stretch justify-between
                p-1 sm:p-2 rounded-lg sm:rounded-xl bg-base-100 transition-colors
                hover:bg-base-300 aria-pressed:bg-primary aria-pressed:text-primary-content;
+    }
+    .calendar-day-own {
+        @apply ring-2 ring-inset ring-white;
     }
     .calendar-count {
         @apply px-1 sm:px-1.5 rounded-full bg-base-content/10 text-base-content/80

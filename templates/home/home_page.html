@@ -63,7 +63,7 @@
                 <li>În cazul în care un membru vrea să participe la sesiunea de antrenament, ultimul invitat
                     antrenamente va fi mutat pe lista de așteptare
                 </li>
-                <li>O rezervare anulată nu poate fi refacută</li>
+                <li>O rezervare anulată nu poate fi refăcută, doar cele din așteptare</li>
             </ol>
         </div>
 
@@ -84,6 +84,18 @@
         document.querySelectorAll('#home_calendar .calendar-day[aria-pressed="true"]')
             .forEach(other => other.setAttribute('aria-pressed', 'false'));
         cell.setAttribute('aria-pressed', 'true');
+    }
+
+    function clearConfirmations() {
+        document.querySelectorAll('#hours .confirmation').forEach(slot => slot.replaceChildren());
+    }
+
+    function askToCancel(button, templateId) {
+        const prompt = document.getElementById(templateId).content.cloneNode(true);
+        clearConfirmations();
+        const slot = button.closest('[id^="slot_"]').querySelector('.confirmation');
+        slot.append(prompt);
+        htmx.process(slot);
     }
 
     function openHomeDay(date) {

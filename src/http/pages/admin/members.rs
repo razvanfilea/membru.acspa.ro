@@ -396,7 +396,6 @@ async fn view_member_page(
         mp: Option<Mp>,
         current_date: Date,
         reservations: Vec<GroupedUserReservations>,
-        allow_reservation_cancellation: bool,
         breaks: Vec<PaymentBreak>,
         status_grid: StatusGridTemplate,
     }
@@ -423,7 +422,6 @@ async fn view_member_page(
             .await?
             .find_member(&member),
         member,
-        allow_reservation_cancellation: false,
         breaks,
         status_grid,
     }
@@ -594,7 +592,6 @@ async fn member_reservations_year(
     struct ReservationsTemplate {
         member: UserDetails,
         reservations: Vec<GroupedUserReservations>,
-        allow_reservation_cancellation: bool,
         current_year: i32,
         selected_year: i32,
         show_cancelled: bool,
@@ -613,7 +610,6 @@ async fn member_reservations_year(
         )
         .await?,
         member,
-        allow_reservation_cancellation: false,
         current_year,
         selected_year: year,
         show_cancelled: false,

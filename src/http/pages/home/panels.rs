@@ -9,7 +9,7 @@ use crate::utils::date_formats::{self, DateFormatExt};
 use crate::utils::dates::DateRangeIter;
 use crate::utils::local_time;
 use askama::Template;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use time::Date;
 
 /// The selectable date, today or up to `DAYS_AHEAD_ALLOWED` days ahead
@@ -90,11 +90,14 @@ pub struct CalendarTemplate {
     last_day: Date,
     days: DateRangeIter,
     markers: HashMap<Date, DayEvents>,
+    /// Days when the user has a reservation, or is waiting for one
+    own_days: HashSet<Date>,
 }
 
 impl CalendarTemplate {
     pub async fn render(
         state: &AppState,
+        user: &User,
         today: Date,
         selected_date: Date,
     ) -> sqlx::Result<String> {
@@ -107,6 +110,8 @@ impl CalendarTemplate {
             last_day,
             days: DateRangeIter::weeks_in_range(today, last_day),
             markers: get_day_markers(state, today, last_day).await?,
+            own_days: UserReservation::fetch_days(&state.read_pool, user.id, today, last_day)
+                .await?,
         }
         .to_string())
     }
