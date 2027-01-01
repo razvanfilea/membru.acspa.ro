@@ -11,7 +11,6 @@ use time::Date;
 pub struct Reservation {
     pub rowid: i64,
     pub name: String,
-    pub has_key: bool,
     pub has_account: bool,
     pub color: CssColor,
     pub waiting: bool,
@@ -21,6 +20,28 @@ pub struct Reservation {
     pub created_for: Option<String>,
     /// Who added the guest
     pub added_by: Option<String>,
+}
+
+/// The title, the note and the button of the dialog where users cancel their own reservation
+pub fn cancel_texts(
+    in_waiting: bool,
+    is_tournament: bool,
+) -> (&'static str, &'static str, &'static str) {
+    if in_waiting {
+        ("Ieși din așteptare?", "", "Ieși din așteptare")
+    } else if is_tournament {
+        (
+            "Renunți la turneu?",
+            "Nu te vei mai putea înscrie la acest turneu.",
+            "Renunță la turneu",
+        )
+    } else {
+        (
+            "Anulezi rezervarea?",
+            "Nu te vei mai putea înscrie la această oră.",
+            "Anulează rezervarea",
+        )
+    }
 }
 
 pub struct Reservations {
@@ -129,7 +150,7 @@ impl ReservationHours {
 
         // This specifically uses the idx_reservations_location_date_guest index
         let date_reservations = query!(
-        r#"select coalesce(u.nickname, u.name) as "name!: String", r.rowid as "rowid!: i64", r.user_id, hour, has_key, as_guest, in_waiting, created_for, cancelled, ur.color as role_color
+        r#"select coalesce(u.nickname, u.name) as "name!: String", r.rowid as "rowid!: i64", r.user_id, hour, as_guest, in_waiting, created_for, cancelled, ur.color as role_color
             from reservations r
             inner join users u on r.user_id = u.id
             inner join user_roles ur on u.role_id = ur.id
@@ -170,7 +191,6 @@ impl ReservationHours {
                                 .created_for
                                 .clone()
                                 .unwrap_or_else(|| record.name.clone()),
-                            has_key: record.has_key && record.created_for.is_none(),
                             has_account: record.created_for.is_none(),
                             color: if record.as_guest {
                                 CssColor::Blue

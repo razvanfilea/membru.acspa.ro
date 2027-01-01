@@ -21,6 +21,10 @@ pub struct UserReservation {
 }
 
 impl UserReservation {
+    pub fn start_time(&self) -> String {
+        format!("{}:{:02}", self.hour, self.start_minute.unwrap_or_default())
+    }
+
     pub fn is_cancellable(&self) -> bool {
         !self.cancelled
             && is_cancellable_at(self.date, self.hour as u8, self.start_minute, local_time())

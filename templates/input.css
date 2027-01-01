@@ -182,6 +182,9 @@
     .confirmation-prompt {
         animation: ignore-taps 0.3s;
     }
+    #reservation_dialog[open] > * {
+        animation: ignore-taps 0.3s;
+    }
     @keyframes ignore-taps {
         0%, 99% { pointer-events: none; }
     }

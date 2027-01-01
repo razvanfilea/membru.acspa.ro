@@ -10,7 +10,7 @@
     {% for reservation in group.reservations %}
     <div class="reservation-row flex flex-row justify-between items-center gap-2">
         <div class="flex flex-col gap-1">
-            <p class="text-base-content">{{ reservation.date.to_readable() }} - {{ reservation.hour }}:{{ format!("{:02}", reservation.start_minute.unwrap_or_default()) }}
+            <p class="text-base-content">{{ reservation.date.to_readable() }} - {{ reservation.start_time() }}
             </p>
             {% if reservation.as_guest %}
             <p class="text-info">Ca invitat</p>

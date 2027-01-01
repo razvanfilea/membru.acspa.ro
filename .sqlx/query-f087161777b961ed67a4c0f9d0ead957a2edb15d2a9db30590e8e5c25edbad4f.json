@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select coalesce(u.nickname, u.name) as \"name!: String\", r.rowid as \"rowid!: i64\", r.user_id, hour, has_key, as_guest, in_waiting, created_for, cancelled, ur.color as role_color\n            from reservations r\n            inner join users u on r.user_id = u.id\n            inner join user_roles ur on u.role_id = ur.id\n            where date = $1 and location = $2\n            order by as_guest, created_at",
+  "query": "select coalesce(u.nickname, u.name) as \"name!: String\", r.rowid as \"rowid!: i64\", r.user_id, hour, as_guest, in_waiting, created_for, cancelled, ur.color as role_color\n            from reservations r\n            inner join users u on r.user_id = u.id\n            inner join user_roles ur on u.role_id = ur.id\n            where date = $1 and location = $2\n            order by as_guest, created_at",
   "describe": {
     "columns": [
       {
@@ -43,19 +43,8 @@
         }
       },
       {
-        "name": "has_key",
-        "ordinal": 4,
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "has_key"
-          }
-        }
-      },
-      {
         "name": "as_guest",
-        "ordinal": 5,
+        "ordinal": 4,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -66,7 +55,7 @@
       },
       {
         "name": "in_waiting",
-        "ordinal": 6,
+        "ordinal": 5,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -77,7 +66,7 @@
       },
       {
         "name": "created_for",
-        "ordinal": 7,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -88,7 +77,7 @@
       },
       {
         "name": "cancelled",
-        "ordinal": 8,
+        "ordinal": 7,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -99,7 +88,7 @@
       },
       {
         "name": "role_color",
-        "ordinal": 9,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -119,11 +108,10 @@
       false,
       false,
       false,
-      false,
       true,
       false,
       true
     ]
   },
-  "hash": "4a10471de78d6b1f9ac64571333bcab3b47ea4a2a3b321f8aa86b3f1996e0bac"
+  "hash": "f087161777b961ed67a4c0f9d0ead957a2edb15d2a9db30590e8e5c25edbad4f"
 }

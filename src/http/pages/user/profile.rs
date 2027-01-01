@@ -6,6 +6,7 @@ use crate::http::pages::admin::members::payments_summary::{
 };
 use crate::http::response::hx_refresh;
 use crate::http::template_into_response::TemplateIntoResponse;
+use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::role::UserRole;
 use crate::model::user::UserDetails;
 use crate::model::user_reservation::{GroupedUserReservations, ReservationsCount, UserReservation};
@@ -18,13 +19,19 @@ use axum::extract::{Path, Query, State};
 use serde::Deserialize;
 use sqlx::query;
 
+struct Upcoming {
+    reservation: UserReservation,
+    hours: String,
+    tournament: Option<String>,
+}
+
 pub async fn profile_page(auth_session: AuthSession, State(state): State<AppState>) -> HttpResult {
     #[derive(Template)]
     #[template(path = "user/profile_page.html")]
     struct ProfileTemplate {
         user: UserDetails,
         mp: Option<Mp>,
-        upcoming: Vec<UserReservation>,
+        upcoming: Vec<Upcoming>,
         reservations: Vec<GroupedUserReservations>,
         show_cancelled: bool,
         this_weeks_reservations: ReservationsCount,
@@ -49,8 +56,25 @@ pub async fn profile_page(auth_session: AuthSession, State(state): State<AppStat
         None
     };
 
+    let mut upcoming = Vec::new();
+    for reservation in
+        UserReservation::fetch_upcoming(&state.read_pool, user.id, local_time()).await?
+    {
+        let day =
+            DayStructure::fetch_or_default(&state.read_pool, reservation.date, &state.location)
+                .await?;
+        let slot = day.slot_at(reservation.hour as u8);
+        upcoming.push(Upcoming {
+            hours: slot.map_or_else(|| reservation.start_time(), Slot::hours),
+            tournament: slot
+                .filter(|slot| slot.is_tournament)
+                .map(|_| day.description.clone().unwrap_or("Turneu".to_string())),
+            reservation,
+        });
+    }
+
     ProfileTemplate {
-        upcoming: UserReservation::fetch_upcoming(&state.read_pool, user.id, local_time()).await?,
+        upcoming,
         reservations: GroupedUserReservations::fetch_past(
             &state.read_pool,
             user.id,

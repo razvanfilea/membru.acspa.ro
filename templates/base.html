@@ -2,7 +2,7 @@
 <html lang="ro">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content"/>
     <meta name="google" content="notranslate">
     <meta name="description" content="Rezervare pentru sălile ACS Perpetuum Activ">
 
@@ -85,17 +85,26 @@
         }
     }
 
-    // In the hours the form is only a copy that replaced the buttons. Elsewhere it is reused, so the hour
-    // picked for a date is cleared too and the name suggestions are loaded for an empty name
+    // The form can be reused, so the hour picked for a date is cleared too and the name suggestions are loaded
+    // for an empty name
     function closeGuestForm(element) {
-        if (element.closest('.confirmation')) return clearConfirmations();
-
         const form = element.closest('form');
         form.reset();
+        form.querySelector('.form-error').textContent = '';
         form.querySelectorAll('[data-reset-empty]').forEach(el => el.innerHTML = '');
         htmx.trigger(form.querySelector('input[name=name]'), 'guest-form-reset');
         form.closest('dialog')?.close();
     }
+
+    // An open dialog covers the bubbles, so its form shows the error itself
+    document.addEventListener('htmx:finally:request', (e) => {
+        const form = e.detail.ctx.sourceElement;
+        const message = form.matches('dialog form') && form.querySelector('.form-error');
+        if (!message) return;
+        const bubble = document.querySelector('#errors-list > .alert-error:last-child');
+        message.textContent = bubble?.querySelector('[data-message]').textContent ?? '';
+        bubble?.remove();
+    });
 
     htmx.onLoad(function (element) {
         const pagers = [...element.querySelectorAll('.year-pager')];
@@ -146,13 +155,12 @@
         const slot = button.closest('[id^="slot_"]').querySelector('.confirmation');
         slot.append(content);
         htmx.process(slot);
-        slot.querySelector('input:not([type=hidden])')?.focus({ preventScroll: true });
         slot.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
     // hx-confirm is the label of the button that confirms, data-confirm-note says what else happens and
-    // data-confirm-safe is for the actions that don't destroy anything, its value can be another button color. The prompt replaces the button,
-    // or the whole data-confirm-row around it
+    // data-confirm-safe is for the actions that don't destroy anything. The prompt replaces the button, or the whole
+    // data-confirm-row around it
     let openPrompt = null;
 
     const confirmKey = (button) => ['hx-post', 'hx-put', 'hx-delete', 'hx-vals', 'hx-confirm', 'data-confirm-note']
@@ -199,7 +207,7 @@
         const [accept, cancel] = prompt.querySelectorAll('button');
 
         accept.textContent = ctx.confirm;
-        accept.classList.add('confirmSafe' in source.dataset ? source.dataset.confirmSafe || 'btn-primary' : 'btn-error');
+        accept.classList.add('confirmSafe' in source.dataset ? 'btn-primary' : 'btn-error');
         if (note) prompt.querySelector('p').textContent = note;
         else prompt.classList.add('confirm-over');
 

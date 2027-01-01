@@ -42,6 +42,10 @@ impl Slot {
     pub fn end_time(&self) -> String {
         format_minutes(self.end)
     }
+
+    pub fn hours(&self) -> String {
+        format!("{} - {}", self.start_time(), self.end_time())
+    }
 }
 
 fn format_minutes(minutes: i64) -> String {

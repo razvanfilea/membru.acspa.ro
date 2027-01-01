@@ -4,8 +4,9 @@ use crate::http::pages::AuthSession;
 use crate::http::pages::admin::members::debtors::check_user_has_paid;
 use crate::http::pages::home::panels::{BannerTemplate, CalendarTemplate, DayPanelTemplate};
 use crate::http::pages::home::socket::handle_ws;
+use crate::http::response::hx_refresh;
 use crate::http::template_into_response::TemplateIntoResponse;
-use crate::model::day_structure::DayStructure;
+use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::global_vars::GlobalVars;
 use crate::model::role::UserRole;
 use crate::model::user::User;
@@ -23,6 +24,7 @@ use axum::routing::{delete, get, post};
 use axum::{Form, Router};
 use serde::Deserialize;
 use sqlx::query;
+use time::Date;
 use tracing::{error, info};
 
 mod panels;
@@ -120,8 +122,26 @@ async fn hour_picker(
     #[derive(Template)]
     #[template(path = "home/reservation_confirm_card.html")]
     struct ConfirmationPromptTemplate {
-        start_time: String,
+        selected_date: Date,
+        slot: Slot,
         in_waiting: bool,
+    }
+
+    impl ConfirmationPromptTemplate {
+        /// The title, the note and the label of the button
+        fn texts(&self) -> (&'static str, &'static str, &'static str) {
+            if self.in_waiting {
+                (
+                    "Intri în așteptare?",
+                    "Vei primi un loc dacă se eliberează unul.",
+                    "Intră în așteptare",
+                )
+            } else if self.slot.is_tournament {
+                ("Te înscrii la turneu?", "", "Confirmă înscrierea")
+            } else {
+                ("Confirmi rezervarea?", "", "Confirmă rezervarea")
+            }
+        }
     }
 
     let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
@@ -152,13 +172,17 @@ async fn hour_picker(
                 .await?;
         let slot = structure
             .slot_at(query.hour)
-            .or_bail("Ora selectată nu mai este disponibilă")?;
+            .or_bail("Ora selectată nu mai este disponibilă")?
+            .clone();
 
-        ConfirmationPromptTemplate {
-            start_time: slot.start_time(),
+        let prompt = ConfirmationPromptTemplate {
+            selected_date,
+            slot,
             in_waiting: matches!(is_possible, Ok(ReservationSuccess::InWaiting { .. })),
         }
-        .try_into_response()
+        .try_into_response()?;
+        // The errors stay in the hour
+        Ok(([("HX-Retarget", "#reservation_dialog_content")], prompt).into_response())
     }
 }
 
@@ -237,6 +261,9 @@ struct CancelReservationQuery {
     /// The user was told that they only leave the waiting list
     #[serde(default)]
     in_waiting: bool,
+    /// The profile isn't redrawn by the socket
+    #[serde(default)]
+    refresh: bool,
 }
 
 async fn cancel_reservation(
@@ -299,5 +326,9 @@ async fn cancel_reservation(
 
     let _ = state.reservation_notifier.send(());
 
-    Ok(().into_response())
+    Ok(if query.refresh {
+        hx_refresh()
+    } else {
+        ().into_response()
+    })
 }

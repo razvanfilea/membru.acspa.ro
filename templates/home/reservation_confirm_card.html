@@ -1,8 +1,12 @@
-<div class="confirmation-prompt flex items-center gap-2">
-    <button class="btn-slot btn-primary px-3"
-            hx-target="closest .confirmation"
-            hx-post="/reservation">
-        {% if in_waiting %}Confirmă așteptarea{% else %}Confirmă{% endif %} {{ start_time }}
-    </button>
-    <button class="btn-slot btn-outline btn-error px-3" onclick="clearConfirmations()">Renunță</button>
-</div>
+{% import "home/reservation_prompt.html" as dialog %}
+{% let confirmation_id = format!("confirmation_{}", self.slot.hour()) %}
+{% let (title, note, label) = self.texts() %}
+{% call dialog::prompt(confirmation_id, title, selected_date, slot.hours(), note, "Renunță") %}
+<button class="btn btn-primary btn-block"
+        hx-post="/reservation"
+        hx-vals='{"selected_date": "{{ selected_date.to_iso() }}", "hour": {{ slot.hour() }}}'
+        hx-target="#{{ confirmation_id }}"
+        hx-disable="this">
+    {{ label }}
+</button>
+{% endcall %}

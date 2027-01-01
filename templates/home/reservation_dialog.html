@@ -1,0 +1,33 @@
+{# Outside of what the socket redraws, so it stays open when someone else changes a reservation #}
+<dialog id="reservation_dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="reservation_dialog_title">
+    <div id="reservation_dialog_content" class="modal-box sm:max-w-sm"></div>
+    <form method="dialog" class="modal-backdrop">
+        <button>Închide</button>
+    </form>
+</dialog>
+
+<script>
+    function openReservationDialog(templateId) {
+        const content = document.getElementById('reservation_dialog_content');
+        content.replaceChildren(document.getElementById(templateId).content.cloneNode(true));
+        htmx.process(content);
+        clearConfirmations();
+        reservation_dialog.showModal();
+        content.querySelector('input:not([type=hidden])')?.focus();
+    }
+
+    document.addEventListener('htmx:after:swap', (e) => {
+        if (reservation_dialog.open) {
+            const { opener } = reservation_dialog.querySelector('[data-opener]').dataset;
+            if (!document.getElementById(opener)) reservation_dialog.close();
+        } else if (e.detail.ctx.hx?.retarget === '#reservation_dialog_content') {
+            reservation_dialog.showModal();
+        }
+    });
+
+    // The result is shown in the hour or in a bubble, which the dialog would cover. Forms close it only when they succeed
+    document.addEventListener('htmx:finally:request', (e) => {
+        const source = e.detail.ctx.sourceElement;
+        if (reservation_dialog.contains(source) && !source.closest('form')) reservation_dialog.close();
+    });
+</script>

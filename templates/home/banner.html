@@ -20,7 +20,7 @@
     </svg>
 
     <h1 class="relative text-xl sm:text-3xl font-extrabold leading-tight">
-        {% if next.in_waiting %}În așteptare{% else %}Joci{% endif %} {{ day_label }} la {{ next.hour }}:{{ format!("{:02}", next.start_minute.unwrap_or_default()) }}
+        {% if next.in_waiting %}În așteptare{% else %}Joci{% endif %} {{ day_label }} la {{ next.start_time() }}
     </h1>
     <div class="relative flex flex-wrap items-center gap-x-4 gap-y-2 text-sm sm:text-base">
         <p class="font-medium">{{ next.date.to_readable() }} · {{ location_name }}</p>

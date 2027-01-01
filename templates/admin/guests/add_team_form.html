@@ -5,7 +5,7 @@
       hx-put="/admin/guests/team"
       hx-target="#errors-list"
       hx-swap="none"
-      hx-on:guests-changed="clearConfirmations()">
+      hx-on:guests-changed="reservation_dialog.close()">
     {{ caller() }}
     {{ pickers::picker("player_1", "Jucător 1", true) }}
     {{ pickers::picker("player_2", "Jucător 2", true) }}
@@ -15,9 +15,10 @@
                placeholder="Nume echipă (opțional)" autocomplete="off"/>
     </label>
     {{ pickers::team_mp() }}
+    <p class="form-error text-sm text-error empty:hidden" role="alert"></p>
     <div class="flex items-center gap-2">
         <button type="submit" class="btn-slot btn-primary px-3">Adaugă echipa</button>
-        <button type="button" class="btn-slot btn-outline px-3" onclick="clearConfirmations()">Renunță</button>
+        <button type="button" class="btn-slot btn-outline px-3" onclick="reservation_dialog.close()">Renunță</button>
     </div>
 </form>
 {% endmacro %}

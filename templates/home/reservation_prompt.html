@@ -1,0 +1,23 @@
+{% macro heading(title, date, hours) %}
+<div class="flex flex-col gap-1">
+    {# Takes the focus, so the button doesn't look pressed already #}
+    <h2 id="reservation_dialog_title" class="text-xl font-bold outline-none" tabindex="-1" autofocus>{{ title }}</h2>
+    <p class="text-base-content/70">{{ crate::utils::date_formats::weekday_as_str(date.weekday()) }} {{ date.to_readable() }}</p>
+    <p class="text-lg font-semibold">{{ hours }}</p>
+</div>
+{% endmacro %}
+
+{# The content of the reservation dialog, the caller block is the button that confirms.
+   The dialog closes when the element with `opener_id` is gone from the page #}
+{% macro prompt(opener_id, title, date, hours, note, back_label) %}
+<div data-opener="{{ opener_id }}" class="flex flex-col gap-5">
+    {{ heading(title, date, hours) }}
+    {% if !note.is_empty() %}
+    <p class="text-sm text-base-content/70">{{ note }}</p>
+    {% endif %}
+    <div class="flex flex-col gap-2">
+        {{ caller() }}
+        <button type="button" class="btn btn-block" onclick="reservation_dialog.close()">{{ back_label }}</button>
+    </div>
+</div>
+{% endmacro %}

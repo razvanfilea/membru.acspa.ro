@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "components/avatar.html" as avatar %}
+{% import "home/reservation_prompt.html" as dialog %}
 
 {% block page_title %}Profil{% endblock %}
 
@@ -79,22 +80,33 @@
             <p class="text-xs uppercase font-bold tracking-wider text-base-content/60">Rezervări viitoare</p>
 
             <div class="flex flex-col">
-                {% for reservation in upcoming %}
-                <div class="reservation-row flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-                    <p class="flex-1 min-w-0">
+                {% for Upcoming { reservation, hours, tournament } in upcoming %}
+                {% let cancel_id = format!("cancel_{}_{}", reservation.date.to_iso(), reservation.hour) %}
+                {% let (title, note, label) = crate::http::pages::home::reservation_hours::cancel_texts(*reservation.in_waiting, tournament.is_some()) %}
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
+                    <div class="flex-1 min-w-0">
                         {{ date_formats::weekday_as_str(reservation.date.weekday()) }}, {{ reservation.date.to_readable() }},
-                        <b>{{ reservation.hour }}:{{ format!("{:02}", reservation.start_minute.unwrap_or_default()) }}</b>
+                        <b>{{ reservation.start_time() }}</b>
                         {% if reservation.as_guest %}<span class="text-info">Ca invitat</span>{% endif %}
-                        {% if reservation.in_waiting %}<span class="text-warning">În așteptare</span>{% endif %}
-                    </p>
-                    <button class="btn btn-ghost btn-sm text-error"
-                            hx-target="closest .reservation-row"
-                            hx-swap="delete"
-                            hx-confirm="Confirmă {% if reservation.in_waiting %}ieșirea{% else %}anularea{% endif %}"
-                            {% if !reservation.in_waiting %}data-confirm-note="Nu te vei mai putea înscrie la această oră."{% endif %}
-                            hx-delete="/reservation?date={{ reservation.date.to_iso() }}&hour={{ reservation.hour }}{% if reservation.in_waiting %}&in_waiting=true{% endif %}">
-                        Anulează
+                        {% if reservation.in_waiting %}<span class="text-warning text-nowrap">În așteptare</span>{% endif %}
+                        {% if let Some(tournament) = tournament %}
+                        <p class="flex items-center gap-1.5 text-sm text-base-content/70">
+                            <span class="material-symbols-outlined text-base text-warning">trophy</span>
+                            <span class="min-w-0 wrap-break-word">{{ tournament }}</span>
+                        </p>
+                        {% endif %}
+                    </div>
+                    <button class="btn btn-ghost btn-sm text-error" onclick="openReservationDialog('{{ cancel_id }}')">
+                        {% if reservation.in_waiting %}Ieși{% else if tournament.is_some() %}Renunță{% else %}Anulează{% endif %}
                     </button>
+                    <template id="{{ cancel_id }}">
+                        {% call dialog::prompt(cancel_id, title, reservation.date, hours, note, "Înapoi") %}
+                        <button class="btn btn-error btn-block" hx-swap="none" hx-disable="this"
+                                hx-delete="/reservation?date={{ reservation.date.to_iso() }}&hour={{ reservation.hour }}&refresh=true{% if reservation.in_waiting %}&in_waiting=true{% endif %}">
+                            {{ label }}
+                        </button>
+                        {% endcall %}
+                    </template>
                 </div>
                 {% endfor %}
                 <p class="hidden only:block text-base-content/60">Nu ai nicio rezervare viitoare</p>
@@ -109,6 +121,8 @@
     {% let selected_year = current_year.clone() %}
     {% include "profile_content.html" %}
 </main>
+
+{% include "home/reservation_dialog.html" %}
 
 <dialog id="contact_modal" class="modal modal-bottom sm:modal-middle">
     <div class="modal-box w-full sm:w-11/12 max-w-md p-0 bg-base-100 overflow-hidden flex flex-col">

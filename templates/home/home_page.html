@@ -35,6 +35,8 @@
 </div>
 {% endif %}
 
+{% include "reservation_dialog.html" %}
+
 <dialog id="help_modal" class="modal" aria-labelledby="help_title">
     <div class="modal-box max-h-[90dvh] flex flex-col gap-6">
         {# Takes the focus, otherwise the dialog opens scrolled down to its only button #}
@@ -81,10 +83,6 @@
                 <li class="contents">
                     <span class="justify-self-center size-5 rounded-full border-2 border-warning"></span>
                     În așteptare
-                </li>
-                <li class="contents">
-                    <span class="justify-self-center material-symbols-outlined" aria-hidden="true">vpn_key</span>
-                    Are cheie de la sală
                 </li>
                 <li class="contents">
                     <span class="justify-self-center material-symbols-outlined" aria-hidden="true">account_circle_off</span>
