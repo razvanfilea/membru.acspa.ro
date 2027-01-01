@@ -400,6 +400,16 @@ async fn view_member_page(
         status_grid: StatusGridTemplate,
     }
 
+    impl ViewMemberTemplate {
+        /// An email that reminds the member to pay
+        fn fee_mail_href(&self) -> String {
+            format!(
+                "mailto:{}?subject=Cotiza%C8%9Bie%20ACSPA&body=Bun%C4%83%20ziua%2C%0A%0AV%C4%83%20reamintim%20c%C4%83%20ave%C8%9Bi%20de%20plat%C4%83%20cotiza%C8%9Bia%20lunar%C4%83%20de%20membru%20al%20clubului%20ACS%20Perpetuum%20Activ.%0A%0AV%C4%83%20mul%C8%9Bumim%20pentru%20sprijin%20%C8%99i%20implicare.%0A%0ACu%20stim%C4%83%2C%0AACS%20Perpetuum%20Activ",
+                self.member.email
+            )
+        }
+    }
+
     let current_date = local_date();
     let current_year = current_date.year();
     let member = UserDetails::fetch(&state.read_pool, member_id).await?;

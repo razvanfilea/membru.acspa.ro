@@ -8,85 +8,22 @@
 
 <main class="page-shell">
     <section class="surface-card p-6 md:p-8 flex flex-col gap-6">
-        <div class="flex items-start justify-between gap-4">
-            <div class="flex items-start gap-4 md:gap-5 min-w-0">
-                {{ avatar::avatar(user.display_name(), "max-sm:hidden size-16 text-2xl shadow-sm") }}
+        <div class="flex items-center gap-4 md:gap-5">
+            {{ avatar::avatar(user.display_name(), "max-sm:hidden size-16 text-2xl shadow-sm") }}
 
-                <div class="flex flex-col gap-1.5 min-w-0">
-                    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-                        <h1 class="text-2xl md:text-3xl font-bold text-base-content">{{ user.name }}</h1>
-                        {% if let Some(nickname) = user.nickname %}
-                            <span class="badge badge-ghost font-mono">@{{ nickname }}</span>
-                        {% endif %}
-                        <span class="badge badge-neutral font-semibold">{{ user.role }}</span>
-                    </div>
-
-                    <div class="flex items-center gap-2 text-sm text-base-content/60 flex-wrap">
-                        <span class="break-all">{{ user.email }}</span>
-                        <span>•</span>
-                        <span>Membru din {{ user.member_since.to_readable() }}</span>
-                    </div>
-
-                    {% if let Some(mp) = mp %}
-                    <p class="text-sm text-base-content/60">MP Amatur: <span class="font-mono text-base-content">{{ mp.formatted() }}</span> <span class="text-xs">({{ mp.source() }})</span></p>
+            <div class="flex flex-col gap-2 min-w-0">
+                <h1 class="text-2xl md:text-3xl font-bold text-base-content wrap-break-word">{{ user.name }}</h1>
+                <div class="flex items-center gap-2 flex-wrap">
+                    {% if let Some(nickname) = user.nickname %}
+                    <span class="badge badge-ghost font-mono">@{{ nickname }}</span>
                     {% endif %}
-
-                    <div class="flex items-center gap-2 text-sm text-base-content/60 flex-wrap">
-                        <span>Telefon:
-                            {% if let Some(phone) = user.phone_number %}
-                                <a href="tel:{{ phone }}" class="font-mono text-base-content hover:underline">{{ phone }}</a>
-                            {% else %}
-                                <span class="text-base-content/50">—</span>
-                            {% endif %}
-                        </span>
-                        <span>•</span>
-                        <span>Telefon urgență:
-                            {% if let Some(emergency_phone) = user.emergency_contact_phone_number %}
-                                <a href="tel:{{ emergency_phone }}" class="font-mono text-base-content hover:underline">{{ emergency_phone }}</a>
-                            {% else %}
-                                <span class="text-base-content/50">—</span>
-                            {% endif %}
-                        </span>
-                    </div>
+                    <span class="badge badge-neutral font-semibold">{{ user.role }}</span>
                 </div>
             </div>
-
-            <div class="flex items-center shrink-0">
-                <details class="dropdown dropdown-end sm:hidden">
-                    <summary class="btn btn-ghost btn-circle btn-sm text-base-content/60 hover:text-base-content" title="Opțiuni">
-                        <span class="material-symbols-outlined">more_vert</span>
-                    </summary>
-                    <ul class="dropdown-content menu bg-base-200 rounded-box z-50 w-52 p-2 shadow-xl">
-                        <li>
-                            <button type="button" class="gap-2" onclick="this.closest('details').removeAttribute('open'); contact_modal.showModal()">
-                                <span class="material-symbols-outlined text-lg">edit</span>
-                                Editează profil
-                            </button>
-                        </li>
-                        <li>
-                            <a href="/change_password" class="gap-2">
-                                <span class="material-symbols-outlined text-lg">password</span>
-                                Schimbă parola
-                            </a>
-                        </li>
-                        <div class="border-t border-base-content/10 my-1"></div>
-                        <li>
-                            <button class="text-error gap-2 hover:bg-error/10" hx-post="/logout">
-                                <span class="material-symbols-outlined text-lg">logout</span>
-                                Deconectare
-                            </button>
-                        </li>
-                    </ul>
-                </details>
-
-                <button class="hidden sm:inline-flex btn btn-ghost btn-sm text-base-content/60 hover:text-error gap-1.5"
-                        hx-post="/logout"
-                        title="Deconectare">
-                    <span class="material-symbols-outlined text-lg">logout</span>
-                    <span>Deconectare</span>
-                </button>
-            </div>
         </div>
+
+        {% let is_admin_view = false %}
+        {% include "components/member_details.html" %}
 
         <div class="hidden sm:flex items-center gap-3 flex-wrap">
             <button class="btn btn-sm md:btn-md btn-primary gap-2"
@@ -98,6 +35,10 @@
                 <span class="material-symbols-outlined text-lg">password</span>
                 Schimbă parola
             </a>
+            <button class="btn btn-ghost btn-sm md:btn-md gap-2 ml-auto text-base-content/60 hover:text-error" hx-post="/logout">
+                <span class="material-symbols-outlined text-lg">logout</span>
+                Deconectare
+            </button>
         </div>
 
         <div class="border-t border-base-content/5"></div>
@@ -217,4 +158,35 @@
         </form>
     </div>
 </dialog>
+{% endblock %}
+
+{% block nav_menu %}
+<li class="sm:hidden">
+    <details>
+        <summary class="after:hidden" title="Opțiuni" aria-label="Opțiuni">
+            <span class="material-symbols-outlined">more_vert</span>
+        </summary>
+        <ul class="right-0 z-50 w-56 p-2 bg-base-100 rounded-box shadow-xl">
+            <li>
+                <button type="button" class="gap-2" onclick="this.closest('details').removeAttribute('open'); contact_modal.showModal()">
+                    <span class="material-symbols-outlined text-lg">edit</span>
+                    Editează profil
+                </button>
+            </li>
+            <li>
+                <a href="/change_password" class="gap-2">
+                    <span class="material-symbols-outlined text-lg">password</span>
+                    Schimbă parola
+                </a>
+            </li>
+            <div class="border-t border-base-content/10 my-1"></div>
+            <li>
+                <button class="text-error gap-2 hover:bg-error/10" hx-post="/logout">
+                    <span class="material-symbols-outlined text-lg">logout</span>
+                    Deconectare
+                </button>
+            </li>
+        </ul>
+    </details>
+</li>
 {% endblock %}

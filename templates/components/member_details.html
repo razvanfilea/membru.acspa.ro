@@ -1,0 +1,42 @@
+{# Needs `member`, `mp` and `is_admin_view` #}
+<dl class="divided-grid md:grid-cols-2 md:gap-x-12 text-sm">
+    {% if let Some(phone) = member.phone_number %}
+    <div class="detail-row">
+        <dt>Telefon</dt>
+        <dd><a href="tel:{{ phone }}" class="font-mono hover:underline">{{ phone }}</a></dd>
+    </div>
+    {% endif %}
+    {% if let Some(phone) = member.emergency_contact_phone_number %}
+    <div class="detail-row">
+        <dt>Telefon urgență</dt>
+        <dd><a href="tel:{{ phone }}" class="font-mono hover:underline">{{ phone }}</a></dd>
+    </div>
+    {% endif %}
+    <div class="detail-row">
+        <dt>Email</dt>
+        <dd class="wrap-anywhere">{% if is_admin_view %}<a href="mailto:{{ member.email }}" class="hover:underline">{{ member.email }}</a>{% else %}{{ member.email }}{% endif %}</dd>
+    </div>
+    {% if let Some(mp) = mp %}
+    <div class="detail-row">
+        <dt>MP Amatur</dt>
+        <dd>
+            <span class="font-mono">{{ mp.formatted() }}</span>
+            <span class="block text-xs text-base-content/60">{{ mp.source() }}</span>
+        </dd>
+    </div>
+    {% endif %}
+    <div class="detail-row">
+        <dt>Membru din</dt>
+        <dd class="font-mono">{{ member.member_since.to_readable() }}</dd>
+    </div>
+    {% if is_admin_view %}
+    <div class="detail-row">
+        <dt>Zi de naștere</dt>
+        <dd class="font-mono">{{ member.birthday.to_readable() }}</dd>
+    </div>
+    <div class="detail-row">
+        <dt>Primit cadou</dt>
+        <dd>{% if member.received_gift.is_some() %}<span class="font-mono">{{ member.received_gift.to_readable() }}</span>{% else %}Nu{% endif %}</dd>
+    </div>
+    {% endif %}
+</dl>

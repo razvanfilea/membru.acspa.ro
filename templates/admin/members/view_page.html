@@ -3,109 +3,39 @@
 {% import "components/avatar.html" as avatar %}
 {% import "components/month_year_picker.html" as forms %}
 
-{% block page_title %}Membru: {{ member.name }}{% endblock %}
+{% block page_title %}Membru{% endblock %}
 {% block parent_page %}/admin/members{% endblock %}
 
 {% block content %}
 
 {% let current_year = current_date.year() %}
-{% let member_email = member.email.as_str() %}
-{% let fee_mail_href = format!("mailto:{}?subject=Cotiza%C8%9Bie%20ACSPA&body=Bun%C4%83%20ziua%2C%0A%0AV%C4%83%20reamintim%20c%C4%83%20ave%C8%9Bi%20de%20plat%C4%83%20cotiza%C8%9Bia%20lunar%C4%83%20de%20membru%20al%20clubului%20ACS%20Perpetuum%20Activ.%0A%0AV%C4%83%20mul%C8%9Bumim%20pentru%20sprijin%20%C8%99i%20implicare.%0A%0ACu%20stim%C4%83%2C%0AACS%20Perpetuum%20Activ", member_email) %}
 <main class="page-shell">
     <section class="surface-card p-6 md:p-8 flex flex-col gap-6">
-        <div class="flex items-start justify-between gap-4">
-            <div class="flex items-start gap-4 md:gap-5 min-w-0">
-                {{ avatar::avatar(&member.name, "max-sm:hidden size-16 text-2xl shadow-sm") }}
+        <div class="flex items-center gap-4 md:gap-5">
+            {{ avatar::avatar(&member.name, "max-sm:hidden size-16 text-2xl shadow-sm") }}
 
-                <div class="flex flex-col gap-1.5 min-w-0">
-                    <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-                        <h1 class="text-2xl md:text-3xl font-bold text-base-content">{{ member.name }}</h1>
-                        {% if let Some(nickname) = member.nickname %}
-                        <span class="badge badge-ghost font-mono">@{{ nickname }}</span>
-                        {% endif %}
-                        <span class="badge badge-neutral font-semibold">{{ member.role }}</span>
-                        {% if member.has_key %}
-                        <span class="badge badge-soft gap-1" title="Are cheie">
-                            <span class="material-symbols-outlined text-sm">vpn_key</span>
-                            Cheie
-                        </span>
-                        {% endif %}
-                    </div>
-
-                    <div class="flex items-center gap-2 text-sm text-base-content/60 flex-wrap">
-                        <a href="mailto:{{ member.email }}" class="hover:underline break-all">{{ member.email }}</a>
-                        <span>•</span>
-                        <span>Membru din {{ member.member_since.to_readable() }}</span>
-                    </div>
-
-                    {% if let Some(mp) = mp %}
-                    <p class="text-sm text-base-content/60">MP Amatur: <span class="font-mono text-base-content">{{ mp.formatted() }}</span> <span class="text-xs">({{ mp.source() }})</span></p>
+            <div class="flex flex-col gap-2 min-w-0">
+                <h1 class="text-2xl md:text-3xl font-bold text-base-content wrap-break-word">{{ member.name }}</h1>
+                <div class="flex items-center gap-2 flex-wrap">
+                    {% if let Some(nickname) = member.nickname %}
+                    <span class="badge badge-ghost font-mono">@{{ nickname }}</span>
                     {% endif %}
-
-                    <div class="flex items-center gap-2 text-sm text-base-content/60 flex-wrap">
-                        <span>Telefon:
-                            {% if let Some(phone) = member.phone_number %}
-                            <a href="tel:{{ phone }}" class="font-mono text-base-content hover:underline">{{ phone }}</a>
-                            {% else %}
-                            <span class="text-base-content/50">—</span>
-                            {% endif %}
-                        </span>
-                        <span>•</span>
-                        <span>Telefon urgență:
-                            {% if let Some(emergency_phone) = member.emergency_contact_phone_number %}
-                            <a href="tel:{{ emergency_phone }}" class="font-mono text-base-content hover:underline">{{ emergency_phone }}</a>
-                            {% else %}
-                            <span class="text-base-content/50">—</span>
-                            {% endif %}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center gap-2 text-sm text-base-content/60 flex-wrap">
-                        <span>Zi de naștere: <span class="font-mono text-base-content">{{ member.birthday.to_readable() }}</span></span>
-                        <span>•</span>
-                        <span>Primit cadou: <span class="font-mono text-base-content">{{ member.received_gift.to_readable() }}</span></span>
-                    </div>
+                    <span class="badge badge-neutral font-semibold">{{ member.role }}</span>
+                    {% if member.has_key %}
+                    <span class="badge badge-soft gap-1" title="Are cheie">
+                        <span class="material-symbols-outlined text-sm">vpn_key</span>
+                        Cheie
+                    </span>
+                    {% endif %}
+                    {% let is_active = member.is_active %}
+                    {% let member_id = member.id %}
+                    {% include "admin/members/active_toggle.html" %}
                 </div>
             </div>
-
-            <div class="flex items-center gap-1 shrink-0">
-                {% let is_active = member.is_active %}
-                {% let member_id = member.id %}
-                {% include "admin/members/active_toggle.html" %}
-
-                <details class="dropdown dropdown-end sm:hidden">
-                    <summary class="btn btn-ghost btn-circle btn-sm text-base-content/60 hover:text-base-content" title="Opțiuni">
-                        <span class="material-symbols-outlined">more_vert</span>
-                    </summary>
-                    <ul class="dropdown-content menu bg-base-200 rounded-box z-50 w-56 p-2 shadow-xl">
-                        <li>
-                            <a href="/admin/members/edit/{{ member.id }}" class="gap-2">
-                                <span class="material-symbols-outlined text-lg">edit</span>
-                                Editează membru
-                            </a>
-                        </li>
-                        <li>
-                            <button type="button" class="gap-2" onclick="this.closest('details').removeAttribute('open'); password_modal.showModal()">
-                                <span class="material-symbols-outlined text-lg">password</span>
-                                Schimbă parola
-                            </button>
-                        </li>
-                        <li>
-                            <a href="{{ fee_mail_href }}" class="gap-2">
-                                <span class="material-symbols-outlined text-lg">email</span>
-                                Trimite mail cotizație
-                            </a>
-                        </li>
-                        <li>
-                            <a href="/admin/history?user_id={{ member.id }}" class="gap-2">
-                                <span class="material-symbols-outlined text-lg">history</span>
-                                Istoric rezervări
-                            </a>
-                        </li>
-                    </ul>
-                </details>
-            </div>
         </div>
+
+        {% let is_admin_view = true %}
+        {% include "components/member_details.html" %}
 
         <div class="hidden sm:flex items-center gap-3 flex-wrap">
             <a href="/admin/members/edit/{{ member.id }}" class="btn btn-sm md:btn-md btn-primary gap-2">
@@ -116,7 +46,7 @@
                 <span class="material-symbols-outlined text-lg">password</span>
                 Schimbă parola
             </button>
-            <a href="{{ fee_mail_href }}" class="btn btn-sm md:btn-md btn-soft gap-2">
+            <a href="{{ self.fee_mail_href() }}" class="btn btn-sm md:btn-md btn-soft gap-2">
                 <span class="material-symbols-outlined text-lg">email</span>
                 Trimite mail cotizație
             </a>
@@ -507,4 +437,40 @@
     }
 </script>
 
+{% endblock %}
+
+{% block nav_menu %}
+<li class="sm:hidden">
+    <details>
+        <summary class="after:hidden" title="Opțiuni" aria-label="Opțiuni">
+            <span class="material-symbols-outlined">more_vert</span>
+        </summary>
+        <ul class="right-0 z-50 w-56 p-2 bg-base-100 rounded-box shadow-xl">
+            <li>
+                <a href="/admin/members/edit/{{ member.id }}" class="gap-2">
+                    <span class="material-symbols-outlined text-lg">edit</span>
+                    Editează membru
+                </a>
+            </li>
+            <li>
+                <button type="button" class="gap-2" onclick="this.closest('details').removeAttribute('open'); password_modal.showModal()">
+                    <span class="material-symbols-outlined text-lg">password</span>
+                    Schimbă parola
+                </button>
+            </li>
+            <li>
+                <a href="{{ self.fee_mail_href() }}" class="gap-2">
+                    <span class="material-symbols-outlined text-lg">email</span>
+                    Trimite mail cotizație
+                </a>
+            </li>
+            <li>
+                <a href="/admin/history?user_id={{ member.id }}" class="gap-2">
+                    <span class="material-symbols-outlined text-lg">history</span>
+                    Istoric rezervări
+                </a>
+            </li>
+        </ul>
+    </details>
+</li>
 {% endblock %}
