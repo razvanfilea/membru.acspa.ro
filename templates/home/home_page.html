@@ -35,39 +35,65 @@
 </div>
 {% endif %}
 
-<dialog id="help_modal" class="modal">
-    <div class="modal-box">
-        <div class="flex flex-col gap-2">
-            <p class="text-lg">Cod culori rezervări:</p>
-            <div class="flex flex-row gap-3 flex-wrap">
-                <button class="btn btn-sm bg-slate-600 rounded-full text-white">Membru</button>
-                <button class="btn btn-sm bg-slate-600 rounded-full text-white items-center">Deține cheie
-                    <span class="material-symbols-outlined">vpn_key</span>
-                </button>
-                <button class="btn btn-sm bg-fuchsia-600 rounded-full text-white">Invitat special</button>
-                <button class="btn btn-sm bg-sky-500 rounded-full text-white">Invitat antrenament</button>
+<dialog id="help_modal" class="modal" aria-labelledby="help_title">
+    <div class="modal-box max-h-[90dvh] flex flex-col gap-6">
+        {# Takes the focus, otherwise the dialog opens scrolled down to its only button #}
+        <h2 id="help_title" class="text-xl font-bold outline-none" tabindex="-1" autofocus>Ajutor</h2>
 
-                {% for color_code in reservation_color_code %}
-                <button class="btn btn-sm rounded-full text-white
-                    {{ color_mapper::map_rust_color(color_code.color) }}">
-                    {{ color_code.name }}
-                </button>
-                {% endfor %}
-            </div>
-
-            <p class="text-lg">Prioritate la rezervări:</p>
-            <ol class="list-decimal pl-4">
-                <li>Membri au întâietate la rezervări peste invitați</li>
-                <li>Invitații speciali primesc statut de membri</li>
-                <li>Invitații antrenamente au prioritate în ordinea înscrierilor</li>
-                <li>În cazul în care un membru vrea să participe la sesiunea de antrenament, ultimul invitat
-                    antrenamente va fi mutat pe lista de așteptare
+        <section class="flex flex-col gap-2">
+            <h3 class="text-lg font-semibold">Cum rezervi</h3>
+            <ul class="list-disc pl-5 flex flex-col gap-1.5">
+                <li>
+                    Poți face <b>{{ crate::http::pages::admin::schedule_overrides::count_label(*role.reservations) }}</b> pe săptămână
+                    {%- if role.guest_reservations > 0 %}, plus <b>{{ role.guest_reservations }}</b> ca invitat{% endif %}.
+                    Se numără și cele în așteptare.
                 </li>
-                <li>O rezervare anulată nu poate fi refăcută, doar cele din așteptare</li>
-            </ol>
-        </div>
+                <li>Poți rezerva cu cel mult {{ DAYS_AHEAD_ALLOWED.whole_days() }} zile și cel puțin o oră înainte.</li>
+                <li>Poți anula până la începutul orei, apăsând pe numele tău sau pe „Anulează rezervarea”.</li>
+                <li>Dacă ora e plină, intri în așteptare. Când se eliberează un loc, primul din listă îl primește automat.</li>
+            </ul>
+        </section>
 
-        <div class="modal-action">
+        <section class="flex flex-col gap-2">
+            <h3 class="text-lg font-semibold">Priorități</h3>
+            <ol class="list-decimal pl-5 flex flex-col gap-1.5">
+                <li>Membrii și invitații speciali au întâietate față de invitați, inclusiv în așteptare.</li>
+                <li>Dacă ora e plină și se înscrie un membru, ultimul invitat înscris trece în așteptare.</li>
+                <li>Peste limita săptămânală te înscrii ca invitat.</li>
+                <li>Dacă anulezi o rezervare, nu te mai poți înscrie la acea oră. Din așteptare poți ieși și reveni.</li>
+            </ol>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h3 class="text-lg font-semibold">Culori și simboluri</h3>
+            <div class="flex flex-wrap gap-2">
+                {% for role in role_colors %}
+                <span class="btn-reservation pointer-events-none {{ color_mapper::map_rust_color(role.color) }}">{{ role.name }}</span>
+                {% endfor %}
+                <span class="btn-reservation pointer-events-none {{ color_mapper::map_rust_color(CssColor::Pink) }}">Invitat special</span>
+                <span class="btn-reservation pointer-events-none {{ color_mapper::map_rust_color(CssColor::Blue) }}">Invitat sau peste limită</span>
+            </div>
+            <ul class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2">
+                <li class="contents">
+                    <span class="justify-self-center size-5 rounded-full ring-2 ring-inset ring-white"></span>
+                    Rezervarea ta
+                </li>
+                <li class="contents">
+                    <span class="justify-self-center size-5 rounded-full border-2 border-warning"></span>
+                    În așteptare
+                </li>
+                <li class="contents">
+                    <span class="justify-self-center material-symbols-outlined" aria-hidden="true">vpn_key</span>
+                    Are cheie de la sală
+                </li>
+                <li class="contents">
+                    <span class="justify-self-center material-symbols-outlined" aria-hidden="true">account_circle_off</span>
+                    Nu are cont, a fost adăugat de altcineva
+                </li>
+            </ul>
+        </section>
+
+        <div class="modal-action mt-0">
             <form method="dialog">
                 <button class="btn">Închide</button>
             </form>
@@ -107,12 +133,12 @@
 
 {% block nav_menu %}
 <li>
-    <button title="Regulament intern" onmousedown="window.open('https://acspa.ro/wp-content/uploads/2025/12/REGULAMENT-INTERN-SI-DE-FUNCTIONARE.pdf', '_blank')">
+    <a title="Regulament intern" target="_blank" href="https://acspa.ro/wp-content/uploads/2025/12/REGULAMENT-INTERN-SI-DE-FUNCTIONARE.pdf">
         <span class="material-symbols-outlined">gavel</span>
-    </button>
+    </a>
 </li>
 <li>
-    <button title="Ajutor" onmousedown="help_modal.showModal()">
+    <button title="Ajutor" onclick="help_modal.showModal()">
         <span class="material-symbols-outlined">help</span>
     </button>
 </li>

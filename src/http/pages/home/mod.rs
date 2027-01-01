@@ -7,6 +7,7 @@ use crate::http::pages::home::socket::handle_ws;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::DayStructure;
 use crate::model::global_vars::GlobalVars;
+use crate::model::role::UserRole;
 use crate::model::user::User;
 use crate::reservation;
 use crate::reservation::{
@@ -44,7 +45,7 @@ pub fn router() -> Router<AppState> {
 async fn index(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
     const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-    struct ColorCode {
+    struct RoleColor {
         name: String,
         color: CssColor,
     }
@@ -57,22 +58,25 @@ async fn index(State(state): State<AppState>, auth_session: AuthSession) -> Http
         calendar: String,
         day_panel: String,
         global_vars: GlobalVars,
-        reservation_color_code: Vec<ColorCode>,
+        role_colors: Vec<RoleColor>,
+        /// The user's own limits for a week
+        role: UserRole,
         has_paid: bool,
     }
 
     let current_date = local_date();
 
-    let reservation_color_code = query!(
-        "select color as 'color!', name from user_roles where color is not null and color != 'None'"
+    let role_colors = query!(
+        "select name, color from user_roles ur where exists
+            (select 1 from users where role_id = ur.id and is_active = true and is_deleted = false)
+        order by id"
     )
-    .map(|color_code| ColorCode {
-        name: color_code.name,
-        color: CssColor::parse_or_none(Some(&color_code.color)),
+    .map(|role| RoleColor {
+        name: role.name,
+        color: CssColor::parse_or_none(role.color.as_deref()),
     })
     .fetch_all(&state.read_pool)
-    .await
-    .unwrap_or_default();
+    .await?;
 
     let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let has_paid = check_user_has_paid(&state.read_pool, &auth_user).await?;
@@ -83,12 +87,13 @@ async fn index(State(state): State<AppState>, auth_session: AuthSession) -> Http
         .or_bail("Orele nu au putut fi încărcate")?;
 
     HomeTemplate {
+        role: UserRole::fetch_by_user_id(&state.read_pool, auth_user.id).await?,
         user: auth_user,
         banner,
         calendar,
         day_panel,
         global_vars: GlobalVars::fetch(&state.read_pool).await?,
-        reservation_color_code,
+        role_colors,
         has_paid,
     }
     .try_into_response()

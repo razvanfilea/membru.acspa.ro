@@ -182,10 +182,10 @@ fn check_deletions(
 }
 
 /// "1 rezervare", "5 rezervări", "20 de rezervări"
-fn count_label(count: i64) -> String {
+pub fn count_label(count: i64) -> String {
     let noun = match count {
         1 => "rezervare",
-        2..20 => "rezervări",
+        0 | 2..20 => "rezervări",
         _ => "de rezervări",
     };
     format!("{count} {noun}")
