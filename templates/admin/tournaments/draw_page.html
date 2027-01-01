@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block page_title %}Tragere la sorți{% endblock %}
+{% block parent_page %}/tournaments/{{ day.date.to_iso() }}{% endblock %}
 
 {% import "components/player_picker.html" as pickers %}
 

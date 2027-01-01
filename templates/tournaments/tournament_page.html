@@ -2,6 +2,7 @@
 
 {% block title %}{{ day.description }}{% endblock %}
 {% block page_title %}Turneu{% endblock %}
+{% block parent_page %}/tournaments{% endblock %}
 
 {% block content %}
 <main class="page-shell" hx-ws:connect="/tournaments/{{ day.date.to_iso() }}/ws">

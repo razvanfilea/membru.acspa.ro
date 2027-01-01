@@ -2,6 +2,7 @@
 {% import "components/danger_zone.html" as danger_zone %}
 
 {% block page_title %}{% if member_id.is_none() %}Membru nou{% else %}Editează membrul{% endif %}{% endblock %}
+{% block parent_page %}/admin/members{% if let Some(id) = member_id %}/view/{{ id }}{% endif %}{% endblock %}
 
 {% block content %}
 

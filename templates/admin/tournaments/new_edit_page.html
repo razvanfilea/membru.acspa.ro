@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block page_title %}{% if current.is_none() %}Adaugă turneu{% else %}Editează turneul{% endif %}{% endblock %}
+{% block parent_page %}/tournaments{% endblock %}
 
 {% macro format_card(value, icon, title, text, selected) %}
 <label class="card flex-row items-center gap-3 px-3 py-2 bg-base-100 transition-colors hover:bg-base-300

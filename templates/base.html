@@ -38,6 +38,10 @@
                     </svg>
                 </label>
             </div>
+            {# Hidden on the pages without a parent, the ones from the side menu #}
+            <a href="{% block parent_page %}{% endblock %}" class="back-link btn btn-square btn-ghost" title="Înapoi" aria-label="Înapoi">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+            </a>
             <div class="flex-1 px-2 mx-2">{% block page_title %}ACSPA{% endblock %}</div>
             <div class="flex-none">
                 <ul class="menu menu-horizontal">
@@ -99,8 +103,8 @@
         pagers.forEach(centerActiveYear);
     });
 
-    // The page is done, e.g. its form was saved: opens `path` without leaving this page in the history,
-    // so Back never returns to it. Goes back when `path` was open right before, or before the previous page
+    // The page is done, e.g. its form was saved or the back arrow was pressed: opens `path` without leaving
+    // this page in the history, so Back never returns to it. Goes back when `path` was open right before, or before the previous page
     function leavePage(path) {
         const earlier = window.navigation && path !== location.pathname && [1, 2]
             .map(steps => navigation.entries()[navigation.currentEntry.index - steps])
@@ -117,12 +121,13 @@
         leavePage(path);
     });
 
-    // Another month or year of the same page
+    // The parent page, or another month or year of the same page
     document.addEventListener('click', (e) => {
-        const link = e.target.closest('a[data-replace]');
+        const link = e.target.closest('a.back-link, a[data-replace]');
         if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
-        location.replace(link.href);
+        if (link.matches('.back-link')) leavePage(link.pathname);
+        else location.replace(link.href);
     });
 
     // Some browsers keep the whole page for the Back button, with old data and closed sockets
