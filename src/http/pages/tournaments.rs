@@ -6,7 +6,7 @@ use crate::model::user::User;
 use crate::tournament::{
     Match, Registration, Standing, Tournament, TournamentFormat, fetch_registrations,
 };
-use crate::utils::date_formats::{DateFormatExt, IsoDate};
+use crate::utils::date_formats::{DateFormatExt, IsoDate, month_as_str, weekday_as_str};
 use crate::utils::local_date;
 use askama::Template;
 use axum::Router;
@@ -65,12 +65,27 @@ impl TournamentDay {
         self.format.is_doubles()
     }
 
+    pub fn has_formed_teams(&self) -> bool {
+        self.format == TournamentFormat::Teams
+    }
+
     pub fn has_drawn_teams(&self) -> bool {
         self.format == TournamentFormat::DrawnTeams
     }
 
     pub fn start_time(&self) -> String {
         format!("{}:{:02}", self.start_hour, self.start_minute)
+    }
+
+    fn short_weekday(&self) -> String {
+        weekday_as_str(self.date.weekday())
+            .chars()
+            .take(3)
+            .collect()
+    }
+
+    fn short_month(&self) -> String {
+        month_as_str(&self.date.month()).chars().take(3).collect()
     }
 }
 
@@ -564,6 +579,18 @@ async fn tournament_page(
     TournamentPage { user, day, content }.try_into_response()
 }
 
+struct SignUps {
+    count: usize,
+    capacity: i64,
+    has_user: bool,
+}
+
+impl SignUps {
+    fn is_full(&self) -> bool {
+        self.count as i64 >= self.capacity
+    }
+}
+
 /// With the winner, if it was played here
 type PastTournament = (TournamentDay, Option<Name>);
 
@@ -572,7 +599,7 @@ async fn list_page(State(state): State<AppState>, auth_session: AuthSession) -> 
     #[template(path = "tournaments/list_page.html")]
     struct ListPage {
         user: User,
-        upcoming: Vec<TournamentDay>,
+        upcoming: Vec<(TournamentDay, SignUps)>,
         past_count: usize,
         past_years: Vec<(i32, Vec<PastTournament>)>,
     }
@@ -580,12 +607,22 @@ async fn list_page(State(state): State<AppState>, auth_session: AuthSession) -> 
     let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let today = local_date();
     let mut tx = state.read_pool.begin().await?;
-    let (mut upcoming, past_days): (Vec<_>, Vec<_>) =
+    let (upcoming_days, past_days): (Vec<_>, Vec<_>) =
         TournamentDay::fetch_between(tx.as_mut(), Date::MIN, Date::MAX)
             .await?
             .into_iter()
             .partition(|day| day.date >= today);
-    upcoming.reverse();
+
+    let mut upcoming = Vec::new();
+    for day in upcoming_days.into_iter().rev() {
+        let registrations = fetch_registrations(tx.as_mut(), state.location.id, day.date).await?;
+        let sign_ups = SignUps {
+            count: registrations.len(),
+            capacity: day.capacity.unwrap_or(state.location.slot_capacity),
+            has_user: registrations.iter().any(|r| r.user_id == Some(user.id)),
+        };
+        upcoming.push((day, sign_ups));
+    }
 
     let mut past = Vec::new();
     for day in past_days {

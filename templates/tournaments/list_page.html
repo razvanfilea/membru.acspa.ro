@@ -4,41 +4,36 @@
 {% block title %}Turnee ACSPA{% endblock %}
 {% block page_title %}Turnee{% endblock %}
 
-{% macro row(day, winner, can_edit) %}
-<div class="flex flex-wrap items-center border-b border-base-content/5 last:border-b-0
-            [&>.confirmation-prompt]:px-4 [&>.confirmation-prompt]:pb-4">
-    <a href="/tournaments/{{ day.date.to_iso() }}" class="card-row py-4 md:py-5 border-b-0 grow basis-0 min-w-0 flex items-center gap-3">
-        <div class="grow min-w-0">
-            <p class="font-semibold wrap-break-word">{{ day.description }}</p>
-            <p class="mt-1 text-sm text-base-content/60">{{ day.date.to_readable() }}, ora {{ day.start_time() }}
-                {%- if let Some(capacity) = day.capacity %} · {{ capacity }} locuri{% endif %}</p>
-            {% if let Some(winner) = winner %}
-            <p class="flex items-center gap-1.5 mt-1 text-amber-400 font-medium">
-                <span class="material-symbols-outlined text-base">trophy</span>
-                <span class="min-w-0 wrap-break-word">{{ winner.main }}</span>
-            </p>
-            {% endif %}
-        </div>
-        {% if !can_edit %}
-        <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
+{% macro row(day, sign_ups, winner) %}
+<a href="/tournaments/{{ day.date.to_iso() }}" class="card-row flex items-center gap-4">
+    <time datetime="{{ day.date.to_iso() }}" class="w-9 shrink-0 text-center text-xs uppercase text-base-content/60">
+        <span class="block font-semibold">{{ day.short_weekday() }}</span>
+        <span class="block text-2xl leading-7 font-bold text-base-content">{{ day.date.day() }}</span>
+        <span class="block">{{ day.short_month() }}</span>
+    </time>
+    <div class="grow min-w-0">
+        <p class="font-semibold wrap-break-word">{{ day.description }}</p>
+        <p class="mt-1 text-sm text-base-content/60">{{ day.start_time() }}
+            {%- if let Some(sign_ups) = sign_ups %} · {% if sign_ups.is_full() %}<span class="font-semibold text-warning">Complet</span>
+            {%- else %}{{ sign_ups.count }} din {{ sign_ups.capacity }} {% if day.has_formed_teams() %}echipe{% else %}înscriși{% endif %}{% endif %}{% endif %}</p>
+        {% if let Some(sign_ups) = sign_ups && sign_ups.has_user %}
+        <p class="flex items-center gap-1.5 mt-1 text-sm text-success font-medium">
+            <span class="material-symbols-outlined text-base">check_circle</span>
+            Ești înscris
+        </p>
         {% endif %}
-    </a>
-    {% if can_edit %}
-    <div class="flex items-center gap-1 pr-3" data-confirm-row>
-        <a href="/admin/tournaments/edit/{{ day.date.to_iso() }}" class="btn-icon-edit" title="Editează">
-            <span class="material-symbols-outlined">edit</span>
-        </a>
-        <button class="btn-icon-delete"
-                title="Șterge"
-                hx-confirm="Șterge turneul"
-                data-confirm-note="Se șterg definitiv și înscrierile, meciurile și rezultatele."
-                hx-delete="/admin/tournaments/{{ day.date.to_iso() }}"
-                hx-swap="none">
-            <span class="material-symbols-outlined">delete</span>
-        </button>
+        {% if let Some(winner) = winner %}
+        <p class="flex items-center gap-1.5 mt-1 text-amber-400 font-medium">
+            <span class="material-symbols-outlined text-base">trophy</span>
+            <span class="min-w-0 wrap-break-word">{{ winner.main }}</span>
+        </p>
+        {% endif %}
     </div>
+    {% if day.is_doubles() %}
+    <span class="badge badge-sm badge-soft badge-secondary shrink-0">Dublu</span>
     {% endif %}
-</div>
+    <span class="material-symbols-outlined text-base-content/50">chevron_right</span>
+</a>
 {% endmacro %}
 
 {% block content %}
@@ -51,7 +46,7 @@
             {{ empty_state::with_subtitle("event_busy", "Nu este programat niciun turneu", "Turneele programate vor apărea aici.") }}
             {% else %}
             <div class="surface-card overflow-hidden">
-                {% for day in upcoming %}{{ row(day, None::<Name>, user.admin_panel_access) }}{% endfor %}
+                {% for (day, sign_ups) in upcoming %}{{ row(day, Some(sign_ups), None::<Name>) }}{% endfor %}
             </div>
             {% endif %}
         </div>
@@ -70,7 +65,7 @@
                         <span class="grow text-sm text-base-content/60">{{ days.len() }} {% if days.len() == 1 %}turneu{% else %}turnee{% endif %}</span>
                         <span class="material-symbols-outlined text-base-content/50 transition-transform group-open:rotate-180">expand_more</span>
                     </summary>
-                    {% for (day, winner) in days %}{{ row(day, winner, false) }}{% endfor %}
+                    {% for (day, winner) in days %}{{ row(day, None::<SignUps>, winner) }}{% endfor %}
                 </details>
                 {% endfor %}
             </div>
@@ -79,7 +74,7 @@
 
     {% if user.admin_panel_access %}
     <div class="fab">
-        <div class="flex flex-col items-end gap-3 z-50">
+        <div class="flex flex-col items-end gap-3">
             <a href="/admin/tournaments/new?thursday=true" class="btn-secondary-fab backdrop-blur-md bg-secondary/80 gap-2 px-4">
                 <span class="material-symbols-outlined">calendar_month</span>
                 Creează turneu joia

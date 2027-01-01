@@ -1,7 +1,8 @@
 {% extends "base.html" %}
+{% import "components/danger_zone.html" as danger_zone %}
 
 {% block page_title %}{% if current.is_none() %}Adaugă turneu{% else %}Editează turneul{% endif %}{% endblock %}
-{% block parent_page %}/tournaments{% endblock %}
+{% block parent_page %}/tournaments{% if let Some(val) = current %}/{{ val.date.to_iso() }}{% endif %}{% endblock %}
 
 {% macro format_card(value, icon, title, text, selected) %}
 <label class="card flex-row items-center gap-3 px-3 py-2 bg-base-100 transition-colors hover:bg-base-300
@@ -99,6 +100,16 @@
         <div id="confirm_deletions" class="confirmation empty:hidden"></div>
     </fieldset>
 </form>
+
+{% if let Some(val) = current %}
+{% call danger_zone::danger_zone("Se șterg definitiv și înscrierile, meciurile și rezultatele.") %}
+<button class="btn btn-error btn-soft" hx-delete="/admin/tournaments/{{ val.date.to_iso() }}"
+        hx-confirm="Șterge definitiv" hx-swap="none">
+    <span class="material-symbols-outlined">delete</span>
+    Șterge turneul
+</button>
+{% endcall %}
+{% endif %}
 </main>
 <script>
     document.addEventListener("DOMContentLoaded", function () {
@@ -137,25 +148,14 @@
             document.querySelector('input[name="date"]').value = urlParams.get('date');
         }
 
+        {% if let Some(thursday) = free_thursday %}
         if (urlParams.get('thursday') === 'true') {
-            const now = new Date();
-            const today = now.getDay();
-
-            let daysUntilThursday = (4 - today + 7) % 7;
-            if (daysUntilThursday === 0) daysUntilThursday = 7;
-
-            now.setDate(now.getDate() + daysUntilThursday);
-
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            const formattedDate = `${year}-${month}-${day}`;
-
-            document.querySelector('input[name="date"]').value = formattedDate;
+            document.querySelector('input[name="date"]').value = "{{ thursday.to_iso() }}";
             document.querySelector('input[name="description"]').value = "Turneu Joi";
             document.querySelector('input[name="start_hour"]').value = "18";
             document.querySelector('input[name="duration"]').value = "4";
         }
+        {% endif %}
 
         updateHints();
     });

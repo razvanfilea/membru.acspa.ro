@@ -3,8 +3,8 @@ use crate::http::error::{HttpError, HttpResult, OrBail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
     AlternativeDay, AlternativeDayType, DeletingRequest, NewAlternativeDay, add_alternative_day,
-    check_deletions, delete_alternative_day, ensure_not_past, get_alternative_day, tournament_draw,
-    tournament_players,
+    alt_day_exists, check_deletions, delete_alternative_day, ensure_not_past, get_alternative_day,
+    tournament_draw, tournament_players,
 };
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
@@ -21,7 +21,7 @@ use axum::routing::{delete, get, post};
 use axum::{Form, Router};
 use serde::Deserialize;
 use sqlx::{Error, SqliteConnection, SqliteExecutor, query};
-use time::Date;
+use time::{Date, Duration, Weekday};
 use tracing::info;
 
 pub fn router() -> Router<AppState> {
@@ -50,14 +50,30 @@ struct NewOrEditTournamentTemplate {
     format: TournamentFormat,
     current: Option<AlternativeDay>,
     current_date: Date,
+    /// Filled in by the Thursday button of the list
+    free_thursday: Option<Date>,
 }
 
-async fn new_tournament_page(auth_session: AuthSession) -> HttpResult {
+/// The first Thursday after `date` without a tournament or a holiday
+async fn next_free_thursday(conn: &mut SqliteConnection, date: Date) -> sqlx::Result<Date> {
+    let mut thursday = date.next_occurrence(Weekday::Thursday);
+    while alt_day_exists(conn, thursday).await? {
+        thursday += Duration::WEEK;
+    }
+    Ok(thursday)
+}
+
+async fn new_tournament_page(
+    State(state): State<AppState>,
+    auth_session: AuthSession,
+) -> HttpResult {
+    let mut conn = state.read_pool.acquire().await?;
     NewOrEditTournamentTemplate {
         user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
         format: TournamentFormat::Singles,
         current: None,
         current_date: local_date(),
+        free_thursday: Some(next_free_thursday(&mut conn, local_date()).await?),
     }
     .try_into_response()
 }
@@ -177,6 +193,7 @@ async fn edit_tournament_page(
         format: current.format,
         current: Some(current),
         current_date: local_date(),
+        free_thursday: None,
     }
     .try_into_response()
 }
@@ -262,7 +279,7 @@ async fn update_tournament(
     info!("Tournament at date {date} was updated: {updated:?}");
 
     let _ = state.reservation_notifier.send(());
-    Ok(hx_redirect("/tournaments"))
+    Ok(hx_redirect(format!("/tournaments/{}", date.to_iso())))
 }
 
 async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDate>) -> HttpResult {
@@ -280,4 +297,26 @@ async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDa
     let _ = state.reservation_notifier.send(());
     let _ = state.tournament_notifier.send(());
     Ok(hx_redirect("/tournaments"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sqlx::SqlitePool;
+    use time::macros::date;
+
+    #[sqlx::test]
+    async fn the_suggested_thursday_is_free(pool: SqlitePool) {
+        let mut conn = pool.acquire().await.unwrap();
+        let today = date!(2027 - 01 - 07);
+        let suggested = next_free_thursday(&mut conn, today).await.unwrap();
+        assert_eq!(suggested, date!(2027 - 01 - 14));
+
+        sqlx::query("insert into alternative_days (type, date, slots_start_hour, slot_duration, slots_per_day) values ('holiday', '2027-01-14', 7, 3, 5)")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let suggested = next_free_thursday(&mut conn, today).await.unwrap();
+        assert_eq!(suggested, date!(2027 - 01 - 21));
+    }
 }

@@ -9,13 +9,23 @@
     <header class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
             <h1 class="text-2xl md:text-3xl font-bold wrap-break-word">{{ day.description }}</h1>
-            <p class="text-base-content/70">{{ day.date.to_readable() }}, ora {{ day.start_time() }}</p>
+            <p class="text-base-content/70">{{ crate::utils::date_formats::weekday_as_str(day.date.weekday()) }}, {{ day.date.to_readable() }}, ora {{ day.start_time() }}</p>
         </div>
-        {% if user.admin_panel_access && content.draw.is_some() %}
-        <a href="/admin/tournaments/{{ day.date.to_iso() }}/draw" class="btn btn-soft">
-            <span class="material-symbols-outlined">tune</span>
-            Modifică
-        </a>
+        {% if user.admin_panel_access %}
+        <div class="flex flex-wrap gap-2">
+            {% if !content.is_past %}
+            <a href="/admin/tournaments/edit/{{ day.date.to_iso() }}" class="btn btn-soft">
+                <span class="material-symbols-outlined">edit</span>
+                Editează
+            </a>
+            {% endif %}
+            {% if content.draw.is_some() %}
+            <a href="/admin/tournaments/{{ day.date.to_iso() }}/draw" class="btn btn-soft">
+                <span class="material-symbols-outlined">tune</span>
+                Tragere la sorți
+            </a>
+            {% endif %}
+        </div>
         {% endif %}
     </header>
 
