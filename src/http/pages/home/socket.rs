@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult};
-use crate::http::pages::AuthSession;
+use crate::http::error::HttpResult;
 use crate::http::pages::admin::members::debtors::check_user_has_paid;
 use crate::http::pages::home::panels::{
     BannerTemplate, CalendarTemplate, DayPanelTemplate, clamp_date,
@@ -26,10 +25,9 @@ use tracing::{debug, error, warn};
 
 pub async fn handle_ws(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     ws: WebSocketUpgrade,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, user)))
 }
 

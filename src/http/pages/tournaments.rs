@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail};
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::alternative_day::TournamentDay;
 use crate::model::user::User;
@@ -493,7 +492,7 @@ impl TournamentContent {
 
 async fn tournament_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(date): Path<IsoDate>,
 ) -> HttpResult {
     #[derive(Template)]
@@ -504,7 +503,6 @@ async fn tournament_page(
         content: TournamentContent,
     }
 
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let day = TournamentDay::fetch(&state.read_pool, *date)
         .await?
         .or_bail("Nu există acest turneu")?;
@@ -528,7 +526,7 @@ impl SignUps {
 /// With the winner, if it was played here
 type PastTournament = (TournamentDay, Option<Name>);
 
-async fn list_page(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
+async fn list_page(State(state): State<AppState>, user: User) -> HttpResult {
     #[derive(Template)]
     #[template(path = "tournaments/list_page.html")]
     struct ListPage {
@@ -538,7 +536,6 @@ async fn list_page(State(state): State<AppState>, auth_session: AuthSession) -> 
         past_years: Vec<(i32, Vec<PastTournament>)>,
     }
 
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let today = local_date();
     let mut tx = state.read_pool.begin().await?;
     let (upcoming_days, past_days): (Vec<_>, Vec<_>) =
@@ -586,11 +583,10 @@ async fn list_page(State(state): State<AppState>, auth_session: AuthSession) -> 
 
 async fn handle_ws(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(date): Path<IsoDate>,
     ws: WebSocketUpgrade,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, *date, user.admin_panel_access)))
 }
 

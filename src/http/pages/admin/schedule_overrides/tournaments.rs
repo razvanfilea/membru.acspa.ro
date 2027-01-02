@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail};
 use crate::http::pages::admin::schedule_overrides::{
     DeletingRequest, check_deletions, ensure_not_past, ensure_regular_day, tournament_draw,
     tournament_players,
@@ -56,13 +55,10 @@ async fn next_free_thursday(conn: &mut SqliteConnection, date: Date) -> sqlx::Re
     Ok(thursday)
 }
 
-async fn new_tournament_page(
-    State(state): State<AppState>,
-    auth_session: AuthSession,
-) -> HttpResult {
+async fn new_tournament_page(State(state): State<AppState>, user: User) -> HttpResult {
     let mut conn = state.read_pool.acquire().await?;
     NewOrEditTournamentTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         format: TournamentFormat::Singles,
         current: None,
         current_date: local_date(),
@@ -171,7 +167,7 @@ async fn create_tournament(
 
 async fn edit_tournament_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(date): Path<IsoDate>,
 ) -> HttpResult {
     let date = *date;
@@ -180,7 +176,7 @@ async fn edit_tournament_page(
         .or_bail("Nu există acest turneu")?;
 
     NewOrEditTournamentTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         format: current.format,
         current: Some(current),
         current_date: local_date(),

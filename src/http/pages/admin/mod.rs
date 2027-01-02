@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult};
-use crate::http::pages::AuthSession;
+use crate::http::error::HttpResult;
 use crate::http::pages::admin::members::debtors::{DebtorItem, compute_debtors};
 use crate::http::response::hx_notify;
 use crate::http::template_into_response::TemplateIntoResponse;
@@ -55,7 +54,7 @@ struct AdminQuery {
 
 async fn admin_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Query(query): Query<AdminQuery>,
 ) -> HttpResult {
     #[derive(Template)]
@@ -72,7 +71,7 @@ async fn admin_page(
     let debtors = compute_debtors(&state.read_pool, selected_year).await?;
 
     AdminTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         global_vars: GlobalVars::fetch(&state.read_pool).await?,
         server_time: date_formats::as_local(&local_time()),
         selected_year,

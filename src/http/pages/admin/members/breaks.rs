@@ -1,11 +1,10 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, bail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail, bail};
 use crate::http::pages::admin::members::payments_summary::{
     ViewYear, payments_changed_response, view_year_or_current,
 };
 use crate::model::payment_context::PaymentContext;
-use crate::model::user::UserDetails;
+use crate::model::user::{User, UserDetails};
 use crate::utils::date_formats;
 use crate::utils::dates::YearMonth;
 use axum::Form;
@@ -31,15 +30,13 @@ pub(super) struct NewBreak {
 pub(super) async fn add_break(
     State(state): State<AppState>,
     Path(member_id): Path<i64>,
-    auth_session: AuthSession,
+    created_by: User,
     Form(form): Form<NewBreak>,
 ) -> HttpResult {
     fn parse_month_input(input: &str) -> Option<Date> {
         let date_str = format!("{}-01", input);
         Date::parse(&date_str, date_formats::ISO_DATE).ok()
     }
-
-    let created_by = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
 
     let member = UserDetails::fetch(&state.read_pool, member_id).await?;
     let start_date = parse_month_input(&form.start_month).or_bail("Început de lună invalid")?;

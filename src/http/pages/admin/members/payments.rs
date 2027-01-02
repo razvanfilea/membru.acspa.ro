@@ -1,11 +1,10 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, OrBailWith};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail, OrBailWith};
 use crate::http::pages::admin::members::payments_summary::{
     ViewYear, payments_changed_response, view_year_or_current,
 };
 use crate::model::payment_context::PaymentContext;
-use crate::model::user::UserDetails;
+use crate::model::user::{User, UserDetails};
 use crate::utils::dates::YearMonth;
 use crate::utils::local_date;
 use axum::Form;
@@ -109,10 +108,9 @@ fn validate_allocations(
 pub(super) async fn add_payment(
     State(state): State<AppState>,
     Path(member_id): Path<i64>,
-    auth_session: AuthSession,
+    user: User,
     Form(form): Form<NewPayment>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let member = UserDetails::fetch(&state.read_pool, member_id).await?;
 
     let amount_cents = validate_and_convert_amount(form.amount).or_bail_with(|e| e)?;

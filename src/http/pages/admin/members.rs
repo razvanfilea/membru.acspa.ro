@@ -6,7 +6,6 @@ pub mod payments_summary;
 use crate::http::AppState;
 use crate::http::auth::{PASSWORD_TOO_SHORT, generate_hash_from_password, is_valid_new_password};
 use crate::http::error::{HttpError, HttpResult, OrBail, bail};
-use crate::http::pages::AuthSession;
 use crate::http::pages::admin::members::breaks::{add_break, delete_break};
 use crate::http::pages::admin::members::payments::{add_payment, delete_payment};
 use crate::http::pages::admin::members::payments_summary::{
@@ -68,7 +67,7 @@ async fn with_mp(pool: &SqlitePool, members: Vec<UserDetails>) -> sqlx::Result<V
         .collect())
 }
 
-async fn members_page(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
+async fn members_page(State(state): State<AppState>, user: User) -> HttpResult {
     #[derive(Template)]
     #[template(path = "admin/members/list_page.html")]
     struct MembersTemplate {
@@ -79,7 +78,7 @@ async fn members_page(State(state): State<AppState>, auth_session: AuthSession) 
     let members = UserDetails::fetch_all(&state.read_pool).await?;
 
     MembersTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         members: with_mp(&state.read_pool, members).await?,
     }
     .try_into_response()
@@ -329,11 +328,11 @@ impl MemberForm {
     }
 }
 
-async fn new_member_page(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
+async fn new_member_page(State(state): State<AppState>, user: User) -> HttpResult {
     let current_date = local_date().to_iso();
 
     MemberFormTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         roles: UserRole::fetch_all_names(&state.read_pool).await?,
         member_id: None,
         values: MemberFormValues {
@@ -381,7 +380,7 @@ async fn create_new_member(
 
 async fn view_member_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(member_id): Path<i64>,
 ) -> HttpResult {
     #[derive(Template)]
@@ -415,7 +414,7 @@ async fn view_member_page(
         StatusGridTemplate::new(member.clone(), current_year, true, payments, &breaks);
 
     ViewMemberTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         reservations: GroupedUserReservations::fetch_for_user_year(
             &state.read_pool,
             member.id,
@@ -436,11 +435,11 @@ async fn view_member_page(
 
 async fn edit_member_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(member_id): Path<i64>,
 ) -> HttpResult {
     MemberFormTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         current_date: local_date().to_iso(),
         roles: UserRole::fetch_all_names(&state.read_pool).await?,
         member_id: Some(member_id),
@@ -519,11 +518,10 @@ async fn toggle_active_user(
 }
 
 async fn delete_member(
-    auth_session: AuthSession,
+    user: User,
     State(state): State<AppState>,
     Path(member_id): Path<i64>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     if member_id == user.id {
         return Err(bail("Nu îți poți șterge propriul cont"));
     }

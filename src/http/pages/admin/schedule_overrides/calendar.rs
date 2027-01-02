@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail};
 use crate::http::pages::admin::CalendarUrl;
 use crate::http::pages::admin::schedule_overrides::restrictions::get_restrictions_for_day;
 use crate::http::pages::home::socket::HoursTemplate;
@@ -123,7 +122,7 @@ struct CalendarQuery {
 
 async fn calendar_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path((year, month_u8)): Path<(i32, u8)>,
     Query(query): Query<CalendarQuery>,
 ) -> HttpResult {
@@ -152,8 +151,6 @@ async fn calendar_page(
 
     let prev_month_date = month.previous_day().unwrap();
 
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
-
     CalendarTemplate {
         day: DayDetails::fetch(&state, selected_date, &user).await?,
         user,
@@ -169,7 +166,7 @@ async fn calendar_page(
 
 async fn day_details_partial(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(date): Path<IsoDate>,
 ) -> HttpResult {
     #[derive(Template)]
@@ -178,7 +175,6 @@ async fn day_details_partial(
         day: DayDetails,
     }
 
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     DayDetailsTemplate {
         day: DayDetails::fetch(&state, *date, &user).await?,
     }

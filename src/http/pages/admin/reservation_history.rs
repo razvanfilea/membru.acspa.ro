@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult};
-use crate::http::pages::AuthSession;
+use crate::http::error::HttpResult;
 use crate::http::pages::admin::CalendarUrl;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::user::User;
@@ -242,7 +241,7 @@ impl HistoryQuery {
 
 async fn history_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Query(query): Query<HistoryQuery>,
 ) -> HttpResult {
     #[derive(Template)]
@@ -273,7 +272,7 @@ async fn history_page(
     .await?;
 
     HistoryTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         users,
         events: HistoryEvent::iter().collect(),
         filters,

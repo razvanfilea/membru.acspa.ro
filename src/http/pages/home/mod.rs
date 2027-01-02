@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, bail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail, bail};
 use crate::http::pages::admin::members::debtors::check_user_has_paid;
 use crate::http::pages::home::panels::{BannerTemplate, CalendarTemplate, DayPanelTemplate};
 use crate::http::pages::home::socket::handle_ws;
@@ -44,7 +43,7 @@ pub fn router() -> Router<AppState> {
         .merge(training::router())
 }
 
-async fn index(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
+async fn index(State(state): State<AppState>, auth_user: User) -> HttpResult {
     const VERSION: &str = env!("CARGO_PKG_VERSION");
 
     struct RoleColor {
@@ -80,7 +79,6 @@ async fn index(State(state): State<AppState>, auth_session: AuthSession) -> Http
     .fetch_all(&state.read_pool)
     .await?;
 
-    let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let has_paid = check_user_has_paid(&state.read_pool, &auth_user).await?;
     let banner = BannerTemplate::render(&state, &auth_user).await?;
     let calendar = CalendarTemplate::render(&state, &auth_user, current_date, current_date).await?;
@@ -115,7 +113,7 @@ struct ConfirmedTemplate {
 }
 
 async fn hour_picker(
-    auth_session: AuthSession,
+    user: User,
     State(state): State<AppState>,
     Form(query): Form<HourQuery>,
 ) -> HttpResult {
@@ -144,7 +142,6 @@ async fn hour_picker(
         }
     }
 
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let selected_date = *query.selected_date;
 
     let mut tx = state.read_pool.begin().await?;
@@ -187,11 +184,10 @@ async fn hour_picker(
 }
 
 async fn confirm_reservation(
-    auth_session: AuthSession,
+    user: User,
     State(state): State<AppState>,
     Form(query): Form<HourQuery>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let selected_date = *query.selected_date;
     let selected_hour = query.hour;
 
@@ -267,12 +263,11 @@ struct CancelReservationQuery {
 }
 
 async fn cancel_reservation(
-    auth_session: AuthSession,
+    user: User,
     State(state): State<AppState>,
     Query(query): Query<CancelReservationQuery>,
 ) -> HttpResult {
     let date = *query.date;
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let user_id = query.user_id.unwrap_or(user.id);
 
     if (user_id != user.id || query.created_for.is_some()) && !user.admin_panel_access {

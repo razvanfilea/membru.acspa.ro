@@ -1,5 +1,5 @@
-use crate::http::error::{HttpError, HttpResult};
-use crate::http::pages::AuthSession;
+use crate::http::error::HttpResult;
+use crate::model::user::User;
 use axum::http::header::CACHE_CONTROL;
 use axum::response::{IntoResponse, Redirect, Response};
 use serde::Deserialize;
@@ -54,9 +54,7 @@ fn validate_login_url(url: String) -> Result<String, String> {
     }
 }
 
-pub async fn open_table_tennis(auth_session: AuthSession) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
-
+pub async fn open_table_tennis(user: User) -> HttpResult {
     if !user.admin_panel_access {
         return Ok(redirect(LIVE_URL));
     }

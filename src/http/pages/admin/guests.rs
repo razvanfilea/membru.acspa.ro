@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, OrBailWith, bail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail, OrBailWith, bail};
 use crate::http::response::hx_notify;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::{DayStructure, Slot};
@@ -73,7 +72,7 @@ struct GuestsListTemplate {
     guests: Vec<GuestDto>,
 }
 
-async fn guests_page(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
+async fn guests_page(State(state): State<AppState>, user: User) -> HttpResult {
     #[derive(Template)]
     #[template(path = "admin/guests/guests_page.html")]
     struct GuestsTemplate {
@@ -83,7 +82,7 @@ async fn guests_page(State(state): State<AppState>, auth_session: AuthSession) -
     }
 
     GuestsTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         guests: GuestDto::fetch(&state.read_pool).await?,
         current_date: local_date(),
     }
@@ -144,10 +143,9 @@ struct NewGuestForm {
 
 async fn create_guest(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Form(guest): Form<NewGuestForm>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let name = guest.name.trim();
 
     let name_len = name.chars().count();
@@ -178,10 +176,9 @@ struct NewTeamForm {
 /// A doubles team takes a single place, like a guest
 async fn create_team(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Form(form): Form<NewTeamForm>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let team = Team::new(&form.team_name, [&form.player_1, &form.player_2]);
     let mut conn = state.read_pool.acquire().await?;
     let directory = Directory::fetch(&mut conn).await?;
@@ -250,12 +247,10 @@ struct DeleteGuestQuery {
 
 async fn delete_guest(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(rowid): Path<i64>,
     Query(query): Query<DeleteGuestQuery>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
-
     let mut tx = state.write_pool.begin().await?;
 
     // Rowids are reused after deleting the newest row, the name makes sure a stale page

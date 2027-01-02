@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, bail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail, bail};
 use crate::http::pages::admin::schedule_overrides::tournament_players::RowMp;
 use crate::http::pages::tournaments::TournamentContent;
 use crate::http::response::hx_redirect;
@@ -114,7 +113,7 @@ fn team_of(directory: &Directory, player: &NewPlayer, has_drawn_teams: bool) -> 
 
 async fn draw_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(date): Path<IsoDate>,
 ) -> HttpResult {
     #[derive(Template)]
@@ -140,7 +139,6 @@ async fn draw_page(
     let day = TournamentDay::fetch(tx.as_mut(), date)
         .await?
         .or_bail("Nu există acest turneu")?;
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
 
     let old = Tournament::fetch(tx.as_mut(), date).await?;
     let exists = old.is_some();

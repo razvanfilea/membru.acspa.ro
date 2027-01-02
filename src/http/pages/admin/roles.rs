@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, bail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail, bail};
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::payment::format_amount;
@@ -26,7 +25,7 @@ pub fn router() -> Router<AppState> {
         .route("/{id}", delete(delete_role))
 }
 
-async fn roles_page(State(state): State<AppState>, auth_session: AuthSession) -> HttpResult {
+async fn roles_page(State(state): State<AppState>, user: User) -> HttpResult {
     struct UserRoleWithCount {
         pub id: i64,
         pub name: String,
@@ -60,11 +59,7 @@ async fn roles_page(State(state): State<AppState>, auth_session: AuthSession) ->
         .fetch_all(&state.read_pool)
         .await?;
 
-    UsersTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
-        roles,
-    }
-    .try_into_response()
+    UsersTemplate { user, roles }.try_into_response()
 }
 
 #[derive(Deserialize)]
@@ -84,9 +79,9 @@ struct NewOrEditRoleTemplate {
     current: Option<UserRole>,
 }
 
-async fn new_role_page(auth_session: AuthSession) -> HttpResult {
+async fn new_role_page(user: User) -> HttpResult {
     NewOrEditRoleTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         current: None,
     }
     .try_into_response()
@@ -167,7 +162,7 @@ async fn create_new_role(State(state): State<AppState>, Form(role): Form<NewRole
 
 async fn edit_role_page(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Path(role_id): Path<i64>,
 ) -> HttpResult {
     let role = query_as!(UserRole, "select * from user_roles where id = $1", role_id)
@@ -179,7 +174,7 @@ async fn edit_role_page(
     }
 
     NewOrEditRoleTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
+        user,
         current: role,
     }
     .try_into_response()

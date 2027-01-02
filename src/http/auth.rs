@@ -2,10 +2,14 @@ use std::collections::HashSet;
 
 use argon2::password_hash::phc::SaltString;
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier, password_hash};
+use axum::extract::FromRequestParts;
+use axum::http::request::Parts;
 use axum_login::{AuthnBackend, AuthzBackend, UserId};
 use sqlx::SqlitePool;
 use tokio::task;
 
+use crate::http::error::HttpError;
+use crate::http::pages::AuthSession;
 use crate::model::user::{User, UserCredentials};
 
 #[derive(Clone)]
@@ -51,6 +55,18 @@ impl AuthnBackend for UserAuthenticator {
         User::fetch_by_email(&self.pool, user_id)
             .await
             .map_err(std::io::Error::other)
+    }
+}
+
+/// The logged in user, as a parameter of a handler
+impl<S: Send + Sync> FromRequestParts<S> for User {
+    type Rejection = HttpError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let session = AuthSession::from_request_parts(parts, state)
+            .await
+            .map_err(|_| HttpError::Unauthorized)?;
+        session.user().await.ok_or(HttpError::Unauthorized)
     }
 }
 

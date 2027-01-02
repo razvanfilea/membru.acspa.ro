@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult};
-use crate::http::pages::AuthSession;
+use crate::http::error::HttpResult;
 use crate::http::pages::admin::members::payments_summary::{
     StatusGridTemplate, build_status_grid_response,
 };
@@ -8,7 +7,7 @@ use crate::http::response::hx_refresh;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::role::UserRole;
-use crate::model::user::UserDetails;
+use crate::model::user::{User, UserDetails};
 use crate::model::user_reservation::{GroupedUserReservations, ReservationsCount, UserReservation};
 use crate::mp::{Mp, MpRanking};
 use crate::utils::date_formats::DateFormatExt;
@@ -25,7 +24,7 @@ struct Upcoming {
     tournament: Option<String>,
 }
 
-pub async fn profile_page(auth_session: AuthSession, State(state): State<AppState>) -> HttpResult {
+pub async fn profile_page(auth_user: User, State(state): State<AppState>) -> HttpResult {
     #[derive(Template)]
     #[template(path = "user/profile_page.html")]
     struct ProfileTemplate {
@@ -40,7 +39,6 @@ pub async fn profile_page(auth_session: AuthSession, State(state): State<AppStat
         status_grid: Option<StatusGridTemplate>,
     }
 
-    let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
 
     let role = UserRole::fetch_by_name(&state.read_pool, &user.role).await?;
@@ -102,7 +100,7 @@ pub struct ReservationsQuery {
 }
 
 pub async fn profile_reservations(
-    auth_session: AuthSession,
+    auth_user: User,
     State(state): State<AppState>,
     Query(query): Query<ReservationsQuery>,
 ) -> HttpResult {
@@ -116,7 +114,6 @@ pub async fn profile_reservations(
         selected_year: i32,
     }
 
-    let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
     let current_year = local_date().year();
 
@@ -137,7 +134,7 @@ pub async fn profile_reservations(
 }
 
 pub async fn profile_reservations_year(
-    auth_session: AuthSession,
+    auth_user: User,
     State(state): State<AppState>,
     Path(year): Path<i32>,
     Query(query): Query<ReservationsQuery>,
@@ -153,7 +150,6 @@ pub async fn profile_reservations_year(
         admin_reservations_view: bool,
     }
 
-    let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
     let current_year = local_date().year();
 
@@ -175,11 +171,10 @@ pub async fn profile_reservations_year(
 }
 
 pub async fn payment_status_partial(
-    auth_session: AuthSession,
+    auth_user: User,
     State(state): State<AppState>,
     Path(year): Path<i32>,
 ) -> HttpResult {
-    let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
     build_status_grid_response(&state.read_pool, user, year, false).await
 }
@@ -192,12 +187,10 @@ pub struct UpdateContactForm {
 }
 
 pub async fn update_profile_contact(
-    auth_session: AuthSession,
+    auth_user: User,
     State(state): State<AppState>,
     Form(form): Form<UpdateContactForm>,
 ) -> HttpResult {
-    let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
-
     let nickname = non_empty(form.nickname.as_deref());
     let phone_number = non_empty(form.phone_number.as_deref());
     let emergency_contact_phone_number = non_empty(form.emergency_contact_phone_number.as_deref());

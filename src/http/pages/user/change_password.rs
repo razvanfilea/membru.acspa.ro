@@ -14,17 +14,14 @@ use serde::Deserialize;
 use sqlx::query;
 use tracing::debug;
 
-pub async fn change_password_page(auth_session: AuthSession) -> HttpResult {
+pub async fn change_password_page(user: User) -> HttpResult {
     #[derive(Template)]
     #[template(path = "user/change_password_page.html")]
     struct ChangePasswordTemplate {
         user: User,
     }
 
-    ChangePasswordTemplate {
-        user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
-    }
-    .try_into_response()
+    ChangePasswordTemplate { user }.try_into_response()
 }
 
 fn change_password_error(message: impl AsRef<str>) -> HttpResult {

@@ -1,6 +1,5 @@
 use crate::http::AppState;
-use crate::http::error::{HttpError, HttpResult, OrBail, bail};
-use crate::http::pages::AuthSession;
+use crate::http::error::{HttpResult, OrBail, bail};
 use crate::http::pages::home::panels::clamp_date;
 use crate::http::response::hx_notify;
 use crate::model::day_structure::DayStructure;
@@ -31,10 +30,9 @@ struct TrainingQuery {
 
 async fn create_training(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Form(form): Form<TrainingQuery>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     block_hour(
         &state.write_pool,
         &state.location,
@@ -51,10 +49,9 @@ async fn create_training(
 
 async fn delete_training(
     State(state): State<AppState>,
-    auth_session: AuthSession,
+    user: User,
     Query(query): Query<TrainingQuery>,
 ) -> HttpResult {
-    let user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
     unblock_hour(
         &state.write_pool,
         &state.location,
