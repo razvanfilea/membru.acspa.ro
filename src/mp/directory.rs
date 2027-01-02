@@ -20,6 +20,17 @@ pub struct Person {
     pub mp: Option<Mp>,
 }
 
+impl Person {
+    /// Tells apart the players with similar names
+    pub fn detail(&self) -> String {
+        let mp = self.mp.as_ref().map_or("Fără MP".to_string(), Mp::label);
+        match self.user_id {
+            Some(_) => format!("Membru · {mp}"),
+            None => mp,
+        }
+    }
+}
+
 /// Finds the players of doubles teams, where often only the last name is written
 pub struct Directory {
     ranking: MpRanking,

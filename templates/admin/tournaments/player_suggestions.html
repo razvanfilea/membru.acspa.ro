@@ -1,0 +1,13 @@
+{% if let Some(player) = picked %}
+<p class="px-3 text-sm text-base-content/70">{{ player.detail() }}</p>
+{% else if found.is_empty() && !name.is_empty() %}
+<p class="px-3 text-sm text-base-content/70">Nu există nimeni cu acest nume</p>
+{% else %}
+{% for player in found %}
+<button type="button" class="picker-option" data-name="{{ player.name }}"
+        onclick="const input = this.closest('.player-picker').querySelector('input'); input.value = this.dataset.name; htmx.trigger(input, 'input')">
+    <span class="font-semibold">{{ player.name }}</span>
+    <span class="block text-xs opacity-75">{{ player.detail() }}</span>
+</button>
+{% endfor %}
+{% endif %}

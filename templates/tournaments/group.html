@@ -57,7 +57,7 @@
 <details id="players_{{ group.group_no }}" class="px-4 py-1 border-t border-base-content/10">
     <summary class="matches-summary text-sm">A întârziat sau se retrage cineva?</summary>
     {% if !has_bracket && is_doubles %}
-    <form class="grid sm:grid-cols-2 gap-2 w-full max-w-md py-2" hx-on:htmx:after:request="this.reset()" hx-post="/admin/tournaments/{{ date }}/player" hx-target="#tournament" hx-swap="outerMorph">
+    <form class="grid sm:grid-cols-2 gap-2 w-full max-w-md py-2" hx-on:player-added="this.reset()" hx-post="/admin/tournaments/{{ date }}/player" hx-target="#tournament" hx-swap="outerMorph">
         <input type="hidden" name="group_no" value="{{ group.group_no }}">
         {{ pickers::picker("player_1", "Jucător 1", true) }}
         {{ pickers::picker("player_2", "Jucător 2", true) }}
@@ -65,7 +65,7 @@
         <button class="btn btn-primary">Adaugă echipa</button>
     </form>
     {% else if !has_bracket %}
-    <form class="join w-full max-w-md py-2" hx-on:htmx:after:request="this.reset()" hx-post="/admin/tournaments/{{ date }}/player" hx-target="#tournament" hx-swap="outerMorph">
+    <form class="join w-full max-w-md py-2" hx-on:player-added="this.reset()" hx-post="/admin/tournaments/{{ date }}/player" hx-target="#tournament" hx-swap="outerMorph">
         <input type="hidden" name="group_no" value="{{ group.group_no }}">
         <input type="text" name="name" class="input join-item grow" placeholder="Numele celui care a întârziat" maxlength="100" required autocomplete="off">
         <button class="btn btn-primary join-item">Adaugă</button>

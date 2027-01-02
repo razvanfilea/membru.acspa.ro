@@ -41,7 +41,7 @@ pub async fn profile_page(auth_user: User, State(state): State<AppState>) -> Htt
 
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
 
-    let role = UserRole::fetch_by_name(&state.read_pool, &user.role).await?;
+    let role = UserRole::fetch_by_user_id(&state.read_pool, user.id).await?;
 
     let current_date = local_date();
     let this_weeks_reservations =

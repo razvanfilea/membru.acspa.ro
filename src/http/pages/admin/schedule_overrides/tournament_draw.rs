@@ -1,6 +1,5 @@
 use crate::http::AppState;
 use crate::http::error::{HttpResult, OrBail, bail};
-use crate::http::pages::admin::schedule_overrides::tournament_players::RowMp;
 use crate::http::pages::tournaments::TournamentContent;
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
@@ -15,10 +14,11 @@ use crate::tournament::{
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use askama::Template;
 use axum::extract::{Path, State};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Form, Json, Router};
 use itertools::Itertools;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use time::Date;
 use tracing::info;
 
@@ -30,6 +30,7 @@ const DEFAULT_QUALIFIERS: usize = 4;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/{date}/mp", post(find_mp))
+        .route("/{date}/team", post(find_team))
         .route(
             "/{date}/draw",
             get(draw_page).post(save_draw).delete(remove_draw),
@@ -45,18 +46,35 @@ pub fn router() -> Router<AppState> {
         .route("/{date}/tie", post(save_tie))
 }
 
+#[derive(Serialize)]
+struct RowMp {
+    mp: Option<f64>,
+    label: String,
+}
+
+impl RowMp {
+    fn new(mp: Option<Mp>) -> Self {
+        Self {
+            mp: mp.as_ref().map(Mp::value),
+            label: mp.map_or_else(|| "Fără MP".to_string(), |mp| mp.label()),
+        }
+    }
+}
+
 struct PlayerRow {
     name: String,
     user_id: Option<i64>,
     found: RowMp,
 }
 
+#[derive(Serialize)]
 struct TeamPlayer {
     name: String,
     mp: Option<f64>,
     is_known: bool,
 }
 
+#[derive(Serialize)]
 struct TeamRow {
     name: String,
     /// Without the missing ones
@@ -322,6 +340,24 @@ async fn find_mp(
     Ok(Json(found.into_iter().map(RowMp::new).collect()))
 }
 
+#[derive(Deserialize)]
+struct TeamForm {
+    team_name: String,
+    player_1: String,
+    player_2: String,
+}
+
+/// The full names of the players of a team that isn't saved yet, and their MP
+async fn find_team(
+    State(state): State<AppState>,
+    Form(form): Form<TeamForm>,
+) -> HttpResult<Json<TeamRow>> {
+    let mut conn = state.read_pool.acquire().await?;
+    let directory = Directory::fetch(&mut conn).await?;
+    let team = Team::new(&form.team_name, [&form.player_1, &form.player_2]);
+    Ok(Json(TeamRow::new(&directory, team)))
+}
+
 fn single_group() -> usize {
     1
 }
@@ -515,7 +551,8 @@ async fn save_player(
     tx.commit().await?;
 
     info!("A player was added to the tournament on {date}");
-    changed(&state, date).await
+    let content = changed(&state, date).await?;
+    Ok(([("HX-Trigger", "player-added")], content).into_response())
 }
 
 #[derive(Deserialize)]

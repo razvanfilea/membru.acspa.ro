@@ -3,7 +3,7 @@ mod import;
 #[cfg(test)]
 mod test;
 
-pub use directory::Directory;
+pub use directory::{Directory, Person};
 pub use import::keep_updated;
 
 use crate::model::user::UserDetails;

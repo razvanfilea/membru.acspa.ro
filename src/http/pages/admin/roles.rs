@@ -165,9 +165,14 @@ async fn edit_role_page(
     user: User,
     Path(role_id): Path<i64>,
 ) -> HttpResult {
-    let role = query_as!(UserRole, "select * from user_roles where id = $1", role_id)
-        .fetch_optional(&state.read_pool)
-        .await?;
+    let role = query_as!(
+        UserRole,
+        "select id, name, reservations, guest_reservations, color, can_block_hours, monthly_fee
+         from user_roles where id = $1",
+        role_id
+    )
+    .fetch_optional(&state.read_pool)
+    .await?;
 
     if role.is_none() {
         return Ok(hx_redirect("/admin/roles"));

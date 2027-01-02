@@ -142,25 +142,6 @@
     .bubble-auto-dismiss {
         animation: bubble-fade-out 0.4s ease-in 4s forwards;
     }
-    @keyframes pop-in-centered {
-        0% {
-            transform: scale(0.8);
-            opacity: 0;
-        }
-        70% {
-            transform: scale(1.1);
-            opacity: 1;
-        }
-        100% {
-            transform: scale(1);
-        }
-    }
-
-    .animate-pop {
-        display: inline-block;
-        transform-origin: center;
-        animation: pop-in-centered 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-    }
 
     .btn-reservation {
         @apply btn btn-sm rounded-full text-white items-center;
@@ -329,18 +310,12 @@
     .player-picker {
         @apply flex flex-col gap-1;
     }
-    .picker-mp {
-        @apply w-16 shrink-0 text-right font-mono text-sm empty:hidden;
-    }
     .picker-list {
-        @apply max-h-60 overflow-y-auto rounded-xl bg-base-100 p-1;
-
-        > li {
-            @apply rounded-lg px-3 py-2 wrap-break-word;
-        }
-        > [role="option"] {
-            @apply cursor-pointer hover:bg-base-300 aria-selected:bg-base-300;
-        }
+        @apply flex flex-col max-h-60 overflow-y-auto;
+    }
+    .picker-option {
+        @apply shrink-0 rounded-lg px-3 py-2 text-left wrap-break-word cursor-pointer
+               hover:bg-primary hover:text-primary-content;
     }
     .player-handle {
         @apply flex items-center justify-center size-11 shrink-0 cursor-grab active:cursor-grabbing

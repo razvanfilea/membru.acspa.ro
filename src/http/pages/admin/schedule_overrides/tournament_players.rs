@@ -1,60 +1,44 @@
 use crate::http::AppState;
 use crate::http::error::HttpResult;
-use crate::mp::{Directory, Mp};
+use crate::http::template_into_response::TemplateIntoResponse;
+use crate::mp::{Directory, Person};
+use askama::Template;
+use axum::Router;
 use axum::extract::{Query, State};
 use axum::routing::get;
-use axum::{Json, Router};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/players", get(search_players))
 }
 
-#[derive(Serialize)]
-pub(super) struct RowMp {
-    pub(super) mp: Option<f64>,
-    pub(super) label: String,
-}
-
-impl RowMp {
-    pub(super) fn new(mp: Option<Mp>) -> Self {
-        Self {
-            mp: mp.as_ref().map(Mp::value),
-            label: mp.map_or_else(|| "Fără MP".to_string(), |mp| mp.label()),
-        }
-    }
-}
-
 #[derive(Deserialize)]
 struct PlayerSearch {
-    q: String,
-}
-
-#[derive(Serialize)]
-struct FoundPlayer {
+    /// Each input sends its own name
+    #[serde(alias = "player_1", alias = "player_2")]
     name: String,
-    mp: Option<f64>,
-    detail: String,
 }
 
 /// The players that can be picked for a team
 async fn search_players(
     State(state): State<AppState>,
     Query(search): Query<PlayerSearch>,
-) -> HttpResult<Json<Vec<FoundPlayer>>> {
+) -> HttpResult {
+    #[derive(Template)]
+    #[template(path = "admin/tournaments/player_suggestions.html")]
+    struct PlayerSuggestions<'a> {
+        name: &'a str,
+        picked: Option<Person>,
+        found: Vec<Person>,
+    }
+
+    let name = search.name.trim();
     let mut conn = state.read_pool.acquire().await?;
     let directory = Directory::fetch(&mut conn).await?;
-    let found = directory.search(&search.q).into_iter().map(|person| {
-        let mp = RowMp::new(person.mp);
-        FoundPlayer {
-            name: person.name,
-            mp: mp.mp,
-            detail: if person.user_id.is_some() {
-                format!("Membru · {}", mp.label)
-            } else {
-                mp.label
-            },
-        }
-    });
-    Ok(Json(found.collect()))
+    PlayerSuggestions {
+        name,
+        picked: directory.find(name).filter(|person| person.name == name),
+        found: directory.search(name),
+    }
+    .try_into_response()
 }

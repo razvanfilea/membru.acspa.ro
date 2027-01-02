@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select * from user_roles where id = $1",
+  "query": "select id, name, reservations, guest_reservations, color, can_block_hours, monthly_fee\n             from user_roles where id = (select role_id from users where id = $1)",
   "describe": {
     "columns": [
       {
@@ -59,13 +59,13 @@
         }
       },
       {
-        "name": "admin_panel_access",
+        "name": "can_block_hours",
         "ordinal": 5,
         "type_info": "Bool",
         "origin": {
           "Table": {
             "table": "user_roles",
-            "name": "admin_panel_access"
+            "name": "can_block_hours"
           }
         }
       },
@@ -77,17 +77,6 @@
           "Table": {
             "table": "user_roles",
             "name": "monthly_fee"
-          }
-        }
-      },
-      {
-        "name": "can_block_hours",
-        "ordinal": 7,
-        "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "user_roles",
-            "name": "can_block_hours"
           }
         }
       }
@@ -102,9 +91,8 @@
       false,
       true,
       false,
-      true,
-      false
+      true
     ]
   },
-  "hash": "550eebe22b606a4aa201534f3d9d23201c2951614b1111c0eb6d9faa4badc352"
+  "hash": "521531277d6f18d413a033c3ad30e30c6546d602d6a62b05ff385a8fb4c125c9"
 }

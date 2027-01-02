@@ -174,7 +174,6 @@
             <span>Nume echipă (opțional)</span>
             <input name="team_name" type="text" class="input w-full" maxlength="24" placeholder="Nume echipă (opțional)" autocomplete="off">
         </label>
-        {{ pickers::team_mp() }}
         <p id="team_error" class="alert alert-error empty:hidden" role="alert"></p>
         <div class="modal-action mt-0">
             <button type="button" id="team_remove" class="btn btn-ghost text-error mr-auto">Șterge</button>
@@ -207,7 +206,7 @@
         const isAlone = row => isDoubles && teams.get(row).players.length === 1;
         const isIncomplete = row => {
             const { players } = teams.get(row);
-            return players.length < (hasDrawnTeams ? 1 : 2) || players.some(player => !player.known);
+            return players.length < (hasDrawnTeams ? 1 : 2) || players.some(player => !player.is_known);
         };
         // The players of the teams that were drawn, so they can be drawn again
         const drawn = new WeakMap();
@@ -279,14 +278,16 @@
 
         function setTeam(row, team) {
             teams.set(row, team);
-            const mp = averageMp(team.players);
+            // Nobody has an MP for a team until both players have one
+            const mps = team.players.map(player => player.mp);
+            const mp = mps.length && !mps.includes(null) ? mps.reduce((sum, mp) => sum + mp) / mps.length : null;
             row.dataset.mp = mp ?? '';
             row.querySelector('.team-name').textContent = team.name;
             row.querySelector('.team-mp').textContent = team.players.length ? mp?.toFixed(2) ?? 'Fără MP' : '';
             const lines = team.players.map(player => {
                 const line = document.createElement('span');
-                line.className = `block wrap-break-word ${player.known ? '' : 'text-error'}`;
-                line.textContent = player.known ? `${player.name} · ${formatMp(player.mp)}` : `${player.name} nu este în baza de date`;
+                line.className = `block wrap-break-word ${player.is_known ? '' : 'text-error'}`;
+                line.textContent = player.is_known ? `${player.name} · ${player.mp?.toFixed(2) ?? 'Fără MP'}` : `${player.name} nu este în baza de date`;
                 return line;
             });
             if (team.players.length < 2) {
@@ -447,7 +448,7 @@
         form.addEventListener('input', update);
 
         if (isDoubles) {
-            const pickers = [...team_form.querySelectorAll('.player-picker')];
+            const inputs = [team_form.elements.player_1, team_form.elements.player_2];
             let edited = null;
 
             window.openTeam = row => {
@@ -457,16 +458,29 @@
                 team_remove.hidden = !row;
                 team_error.textContent = '';
                 team_form.elements.team_name.value = name;
-                pickers.forEach((picker, index) => setPlayer(picker, players[index] ?? null));
+                inputs.forEach((input, index) => {
+                    input.value = players[index]?.name ?? '';
+                    htmx.trigger(input, 'input');
+                });
                 team_dialog.showModal();
-                const first = pickers.find(picker => !pickedPlayer(picker)?.known) ?? pickers[0];
-                first.querySelector('input').select();
+                (inputs.find((_, index) => !players[index]?.is_known) ?? inputs[0]).select();
             };
 
-            team_form.addEventListener('submit', e => {
+            team_form.addEventListener('submit', async e => {
                 e.preventDefault();
-                const name = team_form.elements.team_name.value.trim();
-                const players = pickers.map(pickedPlayer).filter(Boolean);
+                const body = new URLSearchParams(new FormData(team_form));
+                const response = await fetch('/admin/tournaments/{{ day.date.to_iso() }}/team', { method: 'POST', body });
+                if (!response.ok) {
+                    team_error.textContent = 'Echipa nu a putut fi verificată';
+                    return;
+                }
+                const team = await response.json();
+                const { players } = team;
+                const unknown = players.find(player => !player.is_known);
+                if (unknown) {
+                    team_error.textContent = `„${unknown.name}” nu este în baza de date, alege un jucător din listă`;
+                    return;
+                }
                 const taken = [
                     ...rows().filter(row => row !== edited).flatMap(row => teams.get(row).players),
                     ...players.slice(1),
@@ -477,7 +491,6 @@
                     return;
                 }
                 const old = edited && teams.get(edited).players.map(player => player.name).join('\t');
-                const team = { name, players };
                 if (edited) {
                     // A team changed by hand isn't drawn again, but its name doesn't matter
                     if (old !== players.map(player => player.name).join('\t')) drawn.delete(edited);
@@ -504,7 +517,7 @@
             for (const row of rows()) {
                 const players = [...row.querySelectorAll('data')]
                     .filter(player => player.value)
-                    .map(({ value, dataset }) => ({ name: value, mp: dataset.mp ? Number(dataset.mp) : null, known: 'known' in dataset }));
+                    .map(({ value, dataset }) => ({ name: value, mp: dataset.mp ? Number(dataset.mp) : null, is_known: 'known' in dataset }));
                 setTeam(row, { name: row.dataset.name, players });
             }
         }
