@@ -45,7 +45,7 @@ async fn create_training(
     )
     .await?;
 
-    let _ = state.reservation_notifier.send(());
+    state.reservations_changed();
     hx_notify("Ora a fost blocată pentru antrenament")
 }
 
@@ -65,7 +65,7 @@ async fn delete_training(
     )
     .await?;
 
-    let _ = state.reservation_notifier.send(());
+    state.reservations_changed();
     hx_notify("Antrenamentul a fost anulat")
 }
 

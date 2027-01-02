@@ -149,7 +149,7 @@ async fn save_tournament(
     tx.commit().await?;
 
     info!("Tournament was saved: {day:?}");
-    let _ = state.reservation_notifier.send(());
+    state.reservations_changed();
     Ok(())
 }
 
@@ -220,8 +220,7 @@ async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDa
     reschedule_day(&mut tx, &state.location, date, &old_structure, &structure).await?;
     tx.commit().await?;
 
-    let _ = state.reservation_notifier.send(());
-    let _ = state.tournament_notifier.send(());
+    state.reservations_changed();
     Ok(hx_redirect("/tournaments"))
 }
 

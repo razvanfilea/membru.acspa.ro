@@ -1,6 +1,7 @@
-use crate::model::alternative_day::{DayType, clean_description, tournament_title};
+use crate::model::alternative_day::{DayType, tournament_title};
 use crate::model::location::Location;
 use crate::tournament::TournamentFormat;
+use crate::utils::non_empty;
 use sqlx::{SqliteExecutor, query};
 use time::{Date, Weekday};
 
@@ -152,7 +153,7 @@ impl DayStructure {
                 capacity: day.slot_capacity.unwrap_or(capacity),
                 tournament: Some(day.format),
             });
-            structure.description = Some(tournament_title(description).to_string());
+            structure.description = Some(tournament_title(description));
             structure
         } else {
             let schedule = Schedule {
@@ -161,7 +162,7 @@ impl DayStructure {
                 slots_per_day: day.slots_per_day,
             };
             Self {
-                description: clean_description(description).map(str::to_string),
+                description: non_empty(description),
                 is_holiday: true,
                 ..Self::regular(schedule, capacity)
             }

@@ -208,7 +208,7 @@ async fn confirm_reservation(
 
     let message = match result.as_ref() {
         Ok(success) => {
-            let _ = state.reservation_notifier.send(());
+            state.reservations_changed();
 
             let start_time =
                 DayStructure::fetch_or_default(&state.read_pool, selected_date, &state.location)
@@ -324,7 +324,7 @@ async fn cancel_reservation(
         return Err(bail("Rezervarea a fost deja anulată"));
     }
 
-    let _ = state.reservation_notifier.send(());
+    state.reservations_changed();
 
     Ok(if query.refresh {
         hx_refresh()

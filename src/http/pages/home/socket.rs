@@ -128,7 +128,7 @@ async fn has_member_reservations(state: &AppState, user: &User, date: Date) -> s
 
 async fn handle_socket(mut socket: WebSocket, state: AppState, mut user: User) {
     let mut selected_date = local_date();
-    let mut reservations_changed = state.reservation_notifier.subscribe();
+    let mut reservations_changed = state.watch_reservations();
 
     if user.role == "Admin" {
         let current_date = local_date();

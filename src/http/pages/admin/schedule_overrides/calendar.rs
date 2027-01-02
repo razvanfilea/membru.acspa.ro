@@ -191,7 +191,7 @@ async fn handle_ws(State(state): State<AppState>, ws: WebSocketUpgrade) -> Respo
 
 /// Only says that something changed, the page then loads the month and the day that it shows
 async fn handle_socket(mut socket: WebSocket, state: AppState) {
-    let mut changes = state.reservation_notifier.subscribe();
+    let mut changes = state.watch_reservations();
 
     loop {
         tokio::select! {
@@ -282,6 +282,6 @@ async fn get_reservation_counts(
 
 /// Tells the open pages to reload the day, and the form that changed it to close
 pub(super) fn day_changed(state: &AppState, message: &str) -> HttpResult {
-    let _ = state.reservation_notifier.send(());
+    state.reservations_changed();
     Ok(([("HX-Trigger", "day-changed")], hx_notify(message)?).into_response())
 }

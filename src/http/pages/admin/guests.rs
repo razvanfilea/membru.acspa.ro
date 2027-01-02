@@ -238,7 +238,7 @@ async fn add_guest(
     .or_bail_with(|e| format!("Nu s-a putut adăuga invitatul: {e}"))?;
 
     info!("Add guest with date: {date}, hour: {hour}: {referral:?}");
-    let _ = state.reservation_notifier.send(());
+    state.reservations_changed();
 
     Ok(matches!(success, ReservationSuccess::InWaiting { .. }))
 }
@@ -293,7 +293,7 @@ async fn delete_guest(
         "Delete guest {} on {} hour {}",
         guest.created_for, guest.date, guest.hour
     );
-    let _ = state.reservation_notifier.send(());
+    state.reservations_changed();
 
     guests_changed("Invitatul a fost șters")
 }

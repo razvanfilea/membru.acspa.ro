@@ -12,7 +12,7 @@ use crate::model::user::UserDetails;
 use crate::model::user_reservation::{GroupedUserReservations, ReservationsCount, UserReservation};
 use crate::mp::{Mp, MpRanking};
 use crate::utils::date_formats::DateFormatExt;
-use crate::utils::{date_formats, local_date, local_time};
+use crate::utils::{date_formats, local_date, local_time, non_empty};
 use askama::Template;
 use axum::Form;
 use axum::extract::{Path, Query, State};
@@ -198,11 +198,9 @@ pub async fn update_profile_contact(
 ) -> HttpResult {
     let auth_user = auth_session.user().await.ok_or(HttpError::Unauthorized)?;
 
-    let nickname = form.nickname.filter(|n| !n.trim().is_empty());
-    let phone_number = form.phone_number.filter(|p| !p.trim().is_empty());
-    let emergency_contact_phone_number = form
-        .emergency_contact_phone_number
-        .filter(|p| !p.trim().is_empty());
+    let nickname = non_empty(form.nickname.as_deref());
+    let phone_number = non_empty(form.phone_number.as_deref());
+    let emergency_contact_phone_number = non_empty(form.emergency_contact_phone_number.as_deref());
 
     query!(
         "update users set nickname = $1, phone_number = $2, emergency_contact_phone_number = $3 where id = $4",

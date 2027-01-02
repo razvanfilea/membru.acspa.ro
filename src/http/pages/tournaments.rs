@@ -594,28 +594,43 @@ async fn handle_ws(
     Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, *date, user.admin_panel_access)))
 }
 
-/// Sends the tournament on every change, and once at the start for what was missed while disconnected
+/// Sends the tournament when it is different, and once at the start for what was missed while disconnected
 async fn handle_socket(mut socket: WebSocket, state: AppState, date: Date, is_admin: bool) {
-    let mut changes = state.tournament_notifier.subscribe();
+    let mut changes = state.watch_tournaments();
+    // The sign-ups are shown until the draw is made
+    let mut reservations = state.watch_reservations();
+    let mut sent = String::new();
     changes.mark_changed();
 
     loop {
+        let changed = async {
+            tokio::select! {
+                changed = changes.changed() => changed,
+                changed = reservations.changed() => changed,
+            }
+        };
         tokio::select! {
-            changed = changes.changed() => {
+            changed = changed => {
                 if changed.is_err() {
                     return;
                 }
-                match TournamentContent::fetch(&state, date, is_admin).await {
-                    Ok(content) => {
-                        let message = format!(
-                            r##"<hx-partial hx-target="#tournament" hx-swap="outerMorph">{content}</hx-partial>"##
-                        );
-                        if socket.send(Message::Text(message.into())).await.is_err() {
-                            return;
-                        }
+                let content = match TournamentContent::fetch(&state, date, is_admin).await {
+                    Ok(content) => content.to_string(),
+                    Err(e) => {
+                        error!("Database error fetching the tournament on {date}: {e}");
+                        continue;
                     }
-                    Err(e) => error!("Database error fetching the tournament on {date}: {e}"),
+                };
+                if content == sent {
+                    continue;
                 }
+                let message = format!(
+                    r##"<hx-partial hx-target="#tournament" hx-swap="outerMorph">{content}</hx-partial>"##
+                );
+                if socket.send(Message::Text(message.into())).await.is_err() {
+                    return;
+                }
+                sent = content;
             }
             message = socket.recv() => {
                 if !matches!(message, Some(Ok(_))) {

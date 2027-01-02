@@ -355,7 +355,7 @@ async fn save_draw(
     tx.commit().await?;
 
     info!("The draw of the tournament on {date} was made");
-    let _ = state.tournament_notifier.send(());
+    state.tournament_changed();
     Ok(hx_redirect(format!("/tournaments/{}", date.to_iso())))
 }
 
@@ -365,12 +365,12 @@ async fn remove_draw(State(state): State<AppState>, Path(date): Path<IsoDate>) -
     tx.commit().await?;
 
     info!("The draw of the tournament on {} was deleted", *date);
-    let _ = state.tournament_notifier.send(());
+    state.tournament_changed();
     Ok(hx_redirect(format!("/tournaments/{}", date.to_iso())))
 }
 
 async fn changed(state: &AppState, date: Date) -> HttpResult {
-    let _ = state.tournament_notifier.send(());
+    state.tournament_changed();
     TournamentContent::fetch(state, date, true)
         .await?
         .try_into_response()

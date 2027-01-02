@@ -22,7 +22,7 @@ use crate::mp::{Mp, MpRanking};
 use crate::reservation::remove_upcoming_reservations;
 use crate::utils::date_formats::DateFormatExt;
 use crate::utils::dates::{MonthIter, YearMonth};
-use crate::utils::{date_formats, local_date, local_time};
+use crate::utils::{date_formats, local_date, local_time, non_empty};
 use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::routing::{delete, get, post};
@@ -231,12 +231,6 @@ impl MemberForm {
             Date::parse(date, date_formats::ISO_DATE).ok()
         }
 
-        fn non_empty(value: Option<String>) -> Option<String> {
-            value
-                .map(|value| value.trim().to_string())
-                .filter(|value| !value.is_empty())
-        }
-
         let birthday = parse_date(&self.birthday).or_bail("Data nașterii este invalidă")?;
         let member_since =
             parse_date(&self.member_since).or_bail("Data înscrierii este invalidă")?;
@@ -303,7 +297,7 @@ impl MemberForm {
             ));
         }
 
-        let manual_mp = non_empty(self.manual_mp)
+        let manual_mp = non_empty(self.manual_mp.as_deref())
             .map(|mp| {
                 mp.replace(',', ".")
                     .parse::<f64>()
@@ -320,9 +314,11 @@ impl MemberForm {
         Ok(ValidatedMember {
             email,
             name,
-            nickname: non_empty(self.nickname),
-            phone_number: non_empty(self.phone_number),
-            emergency_contact_phone_number: non_empty(self.emergency_contact_phone_number),
+            nickname: non_empty(self.nickname.as_deref()),
+            phone_number: non_empty(self.phone_number.as_deref()),
+            emergency_contact_phone_number: non_empty(
+                self.emergency_contact_phone_number.as_deref(),
+            ),
             role_id,
             has_key: self.has_key.is_some(),
             birthday,
@@ -552,7 +548,7 @@ async fn delete_member(
     tx.commit().await?;
 
     if cancelled > 0 {
-        let _ = state.reservation_notifier.send(());
+        state.reservations_changed();
     }
 
     Ok(hx_redirect("/admin/members"))

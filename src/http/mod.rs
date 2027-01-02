@@ -42,14 +42,13 @@ pub struct AppState {
     pub read_pool: SqlitePool,
     pub write_pool: SqlitePool,
     pub location: Arc<Location>,
-    pub reservation_notifier: Arc<watch::Sender<()>>,
-    pub tournament_notifier: Arc<watch::Sender<()>>,
+    reservation_notifier: Arc<watch::Sender<()>>,
+    tournament_notifier: Arc<watch::Sender<()>>,
     pub login_limiter: Arc<LoginLimiter>,
 }
 
 impl AppState {
     pub async fn new(read_pool: SqlitePool, write_pool: SqlitePool) -> Self {
-        let (tx, _) = watch::channel(());
         let location = query_as!(Location, "select * from locations")
             .fetch_one(&read_pool)
             .await
@@ -59,10 +58,28 @@ impl AppState {
             location: Arc::new(location),
             read_pool,
             write_pool,
-            reservation_notifier: Arc::new(tx),
+            reservation_notifier: Arc::new(watch::Sender::new(())),
             tournament_notifier: Arc::new(watch::Sender::new(())),
             login_limiter: Arc::new(LoginLimiter::default()),
         }
+    }
+
+    /// Redraws the open pages that show reservations or the schedule of a day
+    pub fn reservations_changed(&self) {
+        self.reservation_notifier.send_replace(());
+    }
+
+    /// Redraws the open tournament pages, after their draw or results changed
+    pub fn tournament_changed(&self) {
+        self.tournament_notifier.send_replace(());
+    }
+
+    pub fn watch_reservations(&self) -> watch::Receiver<()> {
+        self.reservation_notifier.subscribe()
+    }
+
+    pub fn watch_tournaments(&self) -> watch::Receiver<()> {
+        self.tournament_notifier.subscribe()
     }
 
     const CSS_VERSION: &str = env!("CSS_VERSION");
@@ -73,21 +90,18 @@ impl AppState {
 pub async fn periodic_cleanup(state: AppState) {
     const CLEANUP_INTERVAL: Duration = Duration::from_mins(30);
 
-    let notifier = state.reservation_notifier;
-    let login_limiter = state.login_limiter;
-    let pool = state.write_pool;
     let mut interval = interval(CLEANUP_INTERVAL);
 
     loop {
         interval.tick().await;
 
-        login_limiter.prune(Instant::now());
+        state.login_limiter.prune(Instant::now());
 
-        match delete_expired_waiting(&pool, &state.location, local_time()).await {
+        match delete_expired_waiting(&state.write_pool, &state.location, local_time()).await {
             Ok(rows_affected) => {
                 if rows_affected != 0 {
                     info!("Deleted {rows_affected} expired reservations");
-                    let _ = notifier.send(());
+                    state.reservations_changed();
                 }
             }
             Err(e) => {
@@ -99,7 +113,7 @@ pub async fn periodic_cleanup(state: AppState) {
             "delete from reservation_history where changed_at < datetime('now', '-' || $1 || ' days')",
             HISTORY_RETENTION_DAYS
         )
-        .execute(&pool)
+        .execute(&state.write_pool)
         .await;
 
         if let Err(e) = history_result {

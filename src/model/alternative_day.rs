@@ -1,6 +1,7 @@
 use crate::model::day_structure::HOLIDAY_SCHEDULE;
 use crate::tournament::TournamentFormat;
 use crate::utils::date_formats::{month_as_str, weekday_as_str};
+use crate::utils::non_empty;
 use sqlx::{SqliteExecutor, query, query_as, query_scalar};
 use time::Date;
 
@@ -36,15 +37,8 @@ impl DayType {
     }
 }
 
-/// `None` when nothing was written
-pub fn clean_description(description: Option<&str>) -> Option<&str> {
-    description
-        .map(str::trim)
-        .filter(|description| !description.is_empty())
-}
-
-pub fn tournament_title(description: Option<&str>) -> &str {
-    clean_description(description).unwrap_or("Turneu")
+pub fn tournament_title(description: Option<&str>) -> String {
+    non_empty(description).unwrap_or_else(|| "Turneu".to_string())
 }
 
 pub async fn insert_holiday(
@@ -52,7 +46,7 @@ pub async fn insert_holiday(
     date: Date,
     description: Option<&str>,
 ) -> sqlx::Result<()> {
-    let description = clean_description(description);
+    let description = non_empty(description);
     query!(
         "insert into alternative_days (type, date, description, slots_start_hour, slot_duration, slots_per_day)
          values ('holiday', $1, $2, $3, $4, $5)",
@@ -110,7 +104,7 @@ impl TournamentDay {
 
     /// Adds the tournament, or changes the one on that day
     pub async fn save(&self, executor: impl SqliteExecutor<'_>) -> sqlx::Result<()> {
-        let description = clean_description(self.description.as_deref());
+        let description = non_empty(self.description.as_deref());
         let start_minute = Some(self.start_minute).filter(|minute| *minute != 0);
         query!(
             "insert into alternative_days (type, date, description, slots_start_hour, slots_start_minute,
@@ -135,7 +129,7 @@ impl TournamentDay {
         Ok(())
     }
 
-    pub fn title(&self) -> &str {
+    pub fn title(&self) -> String {
         tournament_title(self.description.as_deref())
     }
 

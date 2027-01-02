@@ -230,11 +230,12 @@ struct HistoryQuery {
 
 impl HistoryQuery {
     fn into_filters(self) -> HistoryFilters {
-        let non_empty = |value: Option<String>| value.filter(|v| !v.trim().is_empty());
         HistoryFilters {
-            user_id: non_empty(self.user_id).and_then(|id| id.parse().ok()),
-            date: non_empty(self.date).and_then(|date| Date::parse(&date, ISO_DATE).ok()),
-            event: non_empty(self.event).and_then(|event| HistoryEvent::from_str(&event).ok()),
+            user_id: self.user_id.and_then(|id| id.parse().ok()),
+            date: self.date.and_then(|date| Date::parse(&date, ISO_DATE).ok()),
+            event: self
+                .event
+                .and_then(|event| HistoryEvent::from_str(&event).ok()),
         }
     }
 }
