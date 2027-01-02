@@ -136,7 +136,7 @@ async fn hour_picker(
                     "Vei primi un loc dacă se eliberează unul.",
                     "Intră în așteptare",
                 )
-            } else if self.slot.is_tournament {
+            } else if self.slot.is_tournament() {
                 ("Te înscrii la turneu?", "", "Confirmă înscrierea")
             } else {
                 ("Confirmi rezervarea?", "", "Confirmă rezervarea")

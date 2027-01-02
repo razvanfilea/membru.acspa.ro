@@ -1,3 +1,4 @@
+pub mod alternative_day;
 pub mod day_structure;
 pub mod global_vars;
 pub mod location;

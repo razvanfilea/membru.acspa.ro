@@ -110,7 +110,7 @@ impl<'a> HoursTemplate<'a> {
     /// Trainers can block the regular hours that haven't started
     fn can_block(&self, slot: &Slot) -> bool {
         self.user.can_block_hours
-            && !slot.is_tournament
+            && !slot.is_tournament()
             && is_cancellable_at(
                 self.selected_date,
                 slot.hour(),

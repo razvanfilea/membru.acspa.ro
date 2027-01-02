@@ -3,7 +3,7 @@ use crate::http::error::{HttpError, HttpResult, OrBail, OrBailWith, bail};
 use crate::http::pages::AuthSession;
 use crate::http::response::hx_notify;
 use crate::http::template_into_response::TemplateIntoResponse;
-use crate::model::day_structure::DayStructure;
+use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::user::User;
 use crate::mp::Directory;
 use crate::reservation::{self, ReservationSuccess};
@@ -196,7 +196,7 @@ async fn create_team(
 
     let structure =
         DayStructure::fetch_or_default(&state.read_pool, *form.date, &state.location).await?;
-    if !structure.is_for_teams(form.hour) {
+    if !structure.slot_at(form.hour).is_some_and(Slot::is_for_teams) {
         return Err(bail("La această oră nu se pot înscrie echipe"));
     }
 

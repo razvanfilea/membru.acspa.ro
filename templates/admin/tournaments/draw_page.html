@@ -71,7 +71,7 @@
 {% block content %}
 <main class="page-shell max-w-2xl">
     <header>
-        <h1 class="text-2xl font-bold wrap-break-word">{{ day.description }}</h1>
+        <h1 class="text-2xl font-bold wrap-break-word">{{ day.title() }}</h1>
         <p class="text-base-content/70">{{ day.date.to_readable() }}, ora {{ day.start_time() }}</p>
     </header>
 

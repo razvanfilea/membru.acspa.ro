@@ -2,12 +2,12 @@ use crate::http::AppState;
 use crate::http::error::{HttpError, HttpResult, OrBail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::{
-    AlternativeDay, AlternativeDayType, DeletingRequest, NewAlternativeDay, add_alternative_day,
-    alt_day_exists, check_deletions, delete_alternative_day, ensure_not_past, get_alternative_day,
-    tournament_draw, tournament_players,
+    DeletingRequest, check_deletions, ensure_not_past, ensure_regular_day, tournament_draw,
+    tournament_players,
 };
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
+use crate::model::alternative_day::{DayType, TournamentDay};
 use crate::model::day_structure::DayStructure;
 use crate::model::user::User;
 use crate::reservation::{count_deleted_reservations, promote_waiting, reschedule_day};
@@ -20,7 +20,7 @@ use axum::response::Redirect;
 use axum::routing::{delete, get, post};
 use axum::{Form, Router};
 use serde::Deserialize;
-use sqlx::{Error, SqliteConnection, SqliteExecutor, query};
+use sqlx::{SqliteConnection, SqliteTransaction};
 use time::{Date, Duration, Weekday};
 use tracing::info;
 
@@ -36,19 +36,12 @@ pub fn router() -> Router<AppState> {
         .merge(tournament_players::router())
 }
 
-pub(super) async fn get_tournament_day(
-    executor: impl SqliteExecutor<'_>,
-    date: Date,
-) -> Result<Option<AlternativeDay>, Error> {
-    get_alternative_day(executor, AlternativeDayType::Tournament, date).await
-}
-
 #[derive(Template)]
 #[template(path = "admin/tournaments/new_edit_page.html")]
 struct NewOrEditTournamentTemplate {
     user: User,
     format: TournamentFormat,
-    current: Option<AlternativeDay>,
+    current: Option<TournamentDay>,
     current_date: Date,
     /// Filled in by the Thursday button of the list
     free_thursday: Option<Date>,
@@ -57,7 +50,7 @@ struct NewOrEditTournamentTemplate {
 /// The first Thursday after `date` without a tournament or a holiday
 async fn next_free_thursday(conn: &mut SqliteConnection, date: Date) -> sqlx::Result<Date> {
     let mut thursday = date.next_occurrence(Weekday::Thursday);
-    while alt_day_exists(conn, thursday).await? {
+    while DayType::exists_on(&mut *conn, thursday).await? {
         thursday += Duration::WEEK;
     }
     Ok(thursday)
@@ -104,14 +97,10 @@ async fn apply_to_reservations(
     Ok(())
 }
 
-/// Teams are signed up by an admin, so they would use the admin's own weekly limit
-fn consumes_reservation(format: TournamentFormat, checkbox: Option<&str>) -> bool {
-    format != TournamentFormat::Teams && checkbox == Some("on")
-}
-
 #[derive(Deserialize)]
-struct NewTournament {
-    date: IsoDate,
+struct TournamentForm {
+    /// Only sent when it is created
+    date: Option<IsoDate>,
     description: Option<String>,
     start_hour: u8,
     #[serde(default)]
@@ -124,57 +113,59 @@ struct NewTournament {
     confirmed_deletions: Option<i64>,
 }
 
-async fn create_tournament(
-    State(state): State<AppState>,
-    Form(tournament): Form<NewTournament>,
-) -> HttpResult {
-    let date = *tournament.date;
+impl TournamentForm {
+    fn into_day(self, date: Date) -> TournamentDay {
+        TournamentDay {
+            date,
+            description: self.description,
+            start_hour: self.start_hour.into(),
+            start_minute: self.start_minute.into(),
+            duration: self.duration.into(),
+            capacity: self
+                .capacity
+                .and_then(|capacity| capacity.parse::<u8>().ok())
+                .map(i64::from),
+            // Teams are signed up by an admin, so they would use the admin's own weekly limit
+            consumes_reservation: self.format != TournamentFormat::Teams
+                && self.consumes_reservation.is_some(),
+            format: self.format,
+        }
+    }
+}
 
-    ensure_not_past(date)?;
-
-    let capacity = tournament
-        .capacity
-        .and_then(|capacity| capacity.parse::<u8>().ok());
-
-    let day = NewAlternativeDay {
-        date,
-        description: tournament.description.clone(),
-        start_hour: tournament.start_hour,
-        start_minute: tournament.start_minute,
-        duration: tournament.duration,
-        slots_per_day: 1,
-        capacity,
-        consumes_reservation: consumes_reservation(
-            tournament.format,
-            tournament.consumes_reservation.as_deref(),
-        ),
-        format: tournament.format,
-    };
-
-    let mut tx = state.write_pool.begin().await?;
-    let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
-
-    add_alternative_day(&mut tx, day, AlternativeDayType::Tournament).await?;
-
-    apply_to_reservations(
-        &mut tx,
-        &state,
-        date,
-        &old_structure,
-        tournament.confirmed_deletions,
-        "/admin/tournaments/new",
-    )
-    .await?;
-
+/// Saves the tournament and updates the reservations of the day. `url` is where the form was sent.
+async fn save_tournament(
+    mut tx: SqliteTransaction<'_>,
+    state: &AppState,
+    day: &TournamentDay,
+    confirmed_deletions: Option<i64>,
+    url: &str,
+) -> HttpResult<()> {
+    let old = DayStructure::fetch_or_default(tx.as_mut(), day.date, &state.location).await?;
+    day.save(tx.as_mut()).await?;
+    apply_to_reservations(&mut tx, state, day.date, &old, confirmed_deletions, url).await?;
+    // The capacity may have been raised
+    promote_waiting(&mut tx, &state.location, day.date, day.start_hour as u8).await?;
     tx.commit().await?;
 
-    info!(
-        "Added tournament with date: {} and description {}",
-        date,
-        tournament.description.clone().unwrap_or_default()
-    );
-
+    info!("Tournament was saved: {day:?}");
     let _ = state.reservation_notifier.send(());
+    Ok(())
+}
+
+async fn create_tournament(
+    State(state): State<AppState>,
+    Form(form): Form<TournamentForm>,
+) -> HttpResult {
+    let IsoDate(date) = form.date.or_bail("Alege data turneului")?;
+    ensure_not_past(date)?;
+
+    let mut tx = state.write_pool.begin().await?;
+    ensure_regular_day(&mut tx, date).await?;
+    let confirmed = form.confirmed_deletions;
+    let url = "/admin/tournaments/new";
+    save_tournament(tx, &state, &form.into_day(date), confirmed, url).await?;
+
     Ok(hx_redirect("/tournaments"))
 }
 
@@ -184,9 +175,9 @@ async fn edit_tournament_page(
     Path(date): Path<IsoDate>,
 ) -> HttpResult {
     let date = *date;
-    let current = get_tournament_day(&state.read_pool, date)
+    let current = TournamentDay::fetch(&state.read_pool, date)
         .await?
-        .or_bail("Nu exista acest turneu")?;
+        .or_bail("Nu există acest turneu")?;
 
     NewOrEditTournamentTemplate {
         user: auth_session.user().await.ok_or(HttpError::Unauthorized)?,
@@ -198,80 +189,22 @@ async fn edit_tournament_page(
     .try_into_response()
 }
 
-#[derive(Deserialize, Debug)]
-struct UpdatedTournament {
-    description: String,
-    start_hour: i64,
-    #[serde(default)]
-    start_minute: u8,
-    duration: u8,
-    capacity: Option<String>,
-    consumes_reservation: Option<String>,
-    #[serde(default)]
-    format: TournamentFormat,
-    confirmed_deletions: Option<i64>,
-}
-
 async fn update_tournament(
     State(state): State<AppState>,
     Path(date): Path<IsoDate>,
-    Form(updated): Form<UpdatedTournament>,
+    Form(form): Form<TournamentForm>,
 ) -> HttpResult {
     let date = *date;
-
     ensure_not_past(date)?;
 
-    let capacity = updated
-        .capacity
-        .as_ref()
-        .and_then(|capacity| capacity.parse::<u8>().ok());
-
     let mut tx = state.write_pool.begin().await?;
-
-    get_tournament_day(tx.as_mut(), date)
+    TournamentDay::fetch(tx.as_mut(), date)
         .await?
-        .or_bail("Nu exista acest turneu")?;
-    let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
+        .or_bail("Nu există acest turneu")?;
+    let confirmed = form.confirmed_deletions;
+    let url = format!("/admin/tournaments/edit/{}", date.to_iso());
+    save_tournament(tx, &state, &form.into_day(date), confirmed, &url).await?;
 
-    let consumes_reservation =
-        consumes_reservation(updated.format, updated.consumes_reservation.as_deref());
-    let start_minute = Some(updated.start_minute).filter(|minute| (1..60).contains(minute));
-
-    query!(
-        "update alternative_days
-          set description = $2, slots_start_hour = $3, slots_start_minute = $4, slot_duration = $5,
-           slot_capacity = $6, consumes_reservation = $7, tournament_format = $8
-          where date = $1",
-        date,
-        updated.description,
-        updated.start_hour,
-        start_minute,
-        updated.duration,
-        capacity,
-        consumes_reservation,
-        updated.format
-    )
-    .execute(&mut *tx)
-    .await?;
-
-    apply_to_reservations(
-        &mut tx,
-        &state,
-        date,
-        &old_structure,
-        updated.confirmed_deletions,
-        &format!("/admin/tournaments/edit/{}", date.to_iso()),
-    )
-    .await?;
-
-    // The capacity may have been raised
-    promote_waiting(&mut tx, &state.location, date, updated.start_hour as u8).await?;
-
-    tx.commit().await?;
-
-    info!("Tournament at date {date} was updated: {updated:?}");
-
-    let _ = state.reservation_notifier.send(());
     Ok(hx_redirect(format!("/tournaments/{}", date.to_iso())))
 }
 
@@ -282,7 +215,7 @@ async fn delete_tournament(State(state): State<AppState>, Path(date): Path<IsoDa
 
     let mut tx = state.write_pool.begin().await?;
     let old_structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
-    delete_alternative_day(&mut tx, date, AlternativeDayType::Tournament).await?;
+    DayType::Tournament.delete(tx.as_mut(), date).await?;
     let structure = DayStructure::fetch_or_default(tx.as_mut(), date, &state.location).await?;
     reschedule_day(&mut tx, &state.location, date, &old_structure, &structure).await?;
     tx.commit().await?;

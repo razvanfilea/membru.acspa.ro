@@ -23,7 +23,7 @@
             <label class="floating-label col-span-4">
                 <span>Descriere</span>
                 <input name="description" type="text" class="input w-full" autocomplete="off" placeholder="Descriere"
-                       {% if let Some(val)=current %} value="{{ val.description }}" {% endif %}/>
+                       {% if let Some(val)=current %} value="{{ val.description.as_deref().unwrap_or_default() }}" {% endif %}/>
             </label>
 
             <label class="floating-label col-span-2">
@@ -47,7 +47,7 @@
                 <input id="start_minute" name="start_minute" type="number" inputmode="numeric" min="0" max="59"
                        class="input w-full" placeholder="Minut" autocomplete="off" required
                        {% if let Some(val)=current %}
-                       value="{{ format!("{:02}", val.start_minute.unwrap_or_default()) }}"
+                       value="{{ format!("{:02}", val.start_minute) }}"
                        {% else %}
                        value="00"
                        {% endif %}/>
@@ -66,7 +66,7 @@
                 <input id="capacity" name="capacity" type="number" inputmode="numeric" min="1" max="30"
                        class="input w-full" placeholder="Capacitate" autocomplete="off"
                        {% if let Some(val)=current %}
-                       {% if let Some(capacity)=val.slot_capacity %} value="{{ capacity }}" {% endif %}
+                       {% if let Some(capacity)=val.capacity %} value="{{ capacity }}" {% endif %}
                        {% else %}
                        value="14"
                        {% endif %}/>

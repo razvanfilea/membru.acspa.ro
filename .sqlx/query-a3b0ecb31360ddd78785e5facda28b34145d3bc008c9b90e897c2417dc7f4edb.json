@@ -1,10 +1,10 @@
 {
   "db_name": "SQLite",
-  "query": "select exists (select 1 from alternative_days where date = $1) as 'exists!'",
+  "query": "select exists(select 1 from alternative_days where date = $1) as \"exists!: bool\"",
   "describe": {
     "columns": [
       {
-        "name": "exists!",
+        "name": "exists!: bool",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": "Expression"
@@ -17,5 +17,5 @@
       false
     ]
   },
-  "hash": "25168f1f2b99d2f004bbb49bf473573a885a705a17275f54daf3f5c246fc6aa6"
+  "hash": "a3b0ecb31360ddd78785e5facda28b34145d3bc008c9b90e897c2417dc7f4edb"
 }

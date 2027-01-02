@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select date as \"date: Date\", type as kind from alternative_days where date between $1 and $2",
+  "query": "select date as \"date: Date\", type as \"kind: DayType\" from alternative_days where date between $1 and $2",
   "describe": {
     "columns": [
       {
@@ -15,7 +15,7 @@
         }
       },
       {
-        "name": "kind",
+        "name": "kind: DayType",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "575659f04ee2e2228421cb419bbd675cf7a2ad58cefde5a9160033311bf5e616"
+  "hash": "c33ab037769ffd2f54692369c2b829827e79779664eda4ffecb0a8fda7ae1c47"
 }

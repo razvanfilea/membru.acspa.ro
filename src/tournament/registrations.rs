@@ -6,6 +6,8 @@ pub struct Registration {
     pub user_id: Option<i64>,
     /// The nickname of members that have one, like on the home page
     pub name: String,
+    /// The name from the account, or the one of the guest
+    pub full_name: String,
 }
 
 /// The people that have a place in the tournament, in the order they signed up
@@ -17,7 +19,8 @@ pub async fn fetch_registrations(
     query_as!(
         Registration,
         r#"select case when r.created_for is null then r.user_id end as "user_id: i64",
-                  coalesce(r.created_for, u.nickname, u.name) as "name!: String"
+                  coalesce(r.created_for, u.nickname, u.name) as "name!: String",
+                  coalesce(r.created_for, u.name) as "full_name!: String"
            from reservations r
            inner join users u on r.user_id = u.id
            inner join alternative_days d on d.date = r.date and d.type = 'turneu' and d.slots_start_hour = r.hour

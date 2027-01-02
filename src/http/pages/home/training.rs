@@ -90,7 +90,7 @@ async fn block_hour(
         .slot_at(hour)
         .or_bail("Ora selectată nu mai este disponibilă")?;
 
-    if slot.is_tournament {
+    if slot.is_tournament() {
         return Err(bail("Nu poți bloca ora unui turneu"));
     }
     if !is_cancellable_at(date, hour, Some(slot.start_minute()), now) {

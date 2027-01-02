@@ -2,7 +2,6 @@ use crate::http::AppState;
 use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::restriction::Restriction;
 use crate::model::user::User;
-use crate::tournament::TournamentFormat;
 use crate::utils::CssColor;
 use itertools::{Either, Itertools};
 use sqlx::{query, query_as};
@@ -97,23 +96,14 @@ impl ReservationsSlot {
 
 pub struct ReservationHours {
     pub description: Option<String>,
-    pub format: TournamentFormat,
     /// One restriction for the whole day, instead of one for each hour
     pub is_day_blocked: bool,
     pub hours: Vec<ReservationsSlot>,
 }
 
 impl ReservationHours {
-    pub fn is_for_teams(&self, slot: &Slot) -> bool {
-        slot.is_tournament && self.format == TournamentFormat::Teams
-    }
-
-    pub fn has_drawn_teams(&self, slot: &Slot) -> bool {
-        slot.is_tournament && self.format == TournamentFormat::DrawnTeams
-    }
-
     pub fn has_tournament(&self) -> bool {
-        self.hours.iter().any(|hour| hour.slot.is_tournament)
+        self.hours.iter().any(|hour| hour.slot.is_tournament())
     }
 
     pub async fn fetch(state: &AppState, date: Date) -> sqlx::Result<Self> {
@@ -141,7 +131,6 @@ impl ReservationHours {
                     })
                     .collect(),
                 description: day_structure.description,
-                format: day_structure.format,
                 is_day_blocked: true,
             });
         }
@@ -224,7 +213,6 @@ impl ReservationHours {
 
         Ok(Self {
             description: day_structure.description,
-            format: day_structure.format,
             is_day_blocked: false,
             hours,
         })

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "insert into alternative_days (type, date, description, slots_start_hour, slots_start_minute,\n                 slot_duration, slot_capacity, slots_per_day, consumes_reservation, tournament_format)\n             values ('turneu', $1, $2, $3, $4, $5, $6, 1, $7, $8)\n             on conflict (date) do update set\n                 description = excluded.description, slots_start_hour = excluded.slots_start_hour,\n                 slots_start_minute = excluded.slots_start_minute, slot_duration = excluded.slot_duration,\n                 slot_capacity = excluded.slot_capacity, consumes_reservation = excluded.consumes_reservation,\n                 tournament_format = excluded.tournament_format",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "62ec447137855107981e48bd7ea2cd4f99206803ad31379757958c2213422c97"
+}

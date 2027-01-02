@@ -2,11 +2,10 @@ use crate::http::AppState;
 use crate::http::error::{HttpError, HttpResult, OrBail};
 use crate::http::pages::AuthSession;
 use crate::http::template_into_response::TemplateIntoResponse;
+use crate::model::alternative_day::TournamentDay;
 use crate::model::user::User;
-use crate::tournament::{
-    Match, Registration, Standing, Tournament, TournamentFormat, fetch_registrations,
-};
-use crate::utils::date_formats::{DateFormatExt, IsoDate, month_as_str, weekday_as_str};
+use crate::tournament::{Match, Registration, Standing, Tournament, fetch_registrations};
+use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
 use axum::Router;
@@ -14,7 +13,6 @@ use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{Path, State, WebSocketUpgrade};
 use axum::routing::get;
 use itertools::Itertools;
-use sqlx::{SqliteExecutor, query_as};
 use time::Date;
 use tracing::error;
 
@@ -23,70 +21,6 @@ pub fn router() -> Router<AppState> {
         .route("/tournaments", get(list_page))
         .route("/tournaments/{date}", get(tournament_page))
         .route("/tournaments/{date}/ws", get(handle_ws))
-}
-
-pub struct TournamentDay {
-    pub date: Date,
-    pub description: String,
-    pub start_hour: i64,
-    pub start_minute: i64,
-    pub capacity: Option<i64>,
-    pub format: TournamentFormat,
-}
-
-impl TournamentDay {
-    /// The tournaments between two dates, the latest first
-    async fn fetch_between(
-        executor: impl SqliteExecutor<'_>,
-        first: Date,
-        last: Date,
-    ) -> sqlx::Result<Vec<Self>> {
-        query_as!(
-            Self,
-            r#"select date, coalesce(nullif(description, ''), 'Turneu') as "description!: String",
-                slots_start_hour as start_hour, coalesce(slots_start_minute, 0) as "start_minute!: i64",
-                slot_capacity as capacity, tournament_format as "format: TournamentFormat"
-               from alternative_days where type = 'turneu' and date between $1 and $2 order by date desc"#,
-            first,
-            last
-        )
-        .fetch_all(executor)
-        .await
-    }
-
-    pub async fn fetch(
-        executor: impl SqliteExecutor<'_>,
-        date: Date,
-    ) -> sqlx::Result<Option<Self>> {
-        Ok(Self::fetch_between(executor, date, date).await?.pop())
-    }
-
-    pub fn is_doubles(&self) -> bool {
-        self.format.is_doubles()
-    }
-
-    pub fn has_formed_teams(&self) -> bool {
-        self.format == TournamentFormat::Teams
-    }
-
-    pub fn has_drawn_teams(&self) -> bool {
-        self.format == TournamentFormat::DrawnTeams
-    }
-
-    pub fn start_time(&self) -> String {
-        format!("{}:{:02}", self.start_hour, self.start_minute)
-    }
-
-    fn short_weekday(&self) -> String {
-        weekday_as_str(self.date.weekday())
-            .chars()
-            .take(3)
-            .collect()
-    }
-
-    fn short_month(&self) -> String {
-        month_as_str(&self.date.month()).chars().take(3).collect()
-    }
 }
 
 /// Teams are signed up as "TEAM - Player @ Player", with the separators in any order, or only as

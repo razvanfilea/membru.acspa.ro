@@ -2,9 +2,10 @@ use crate::http::AppState;
 use crate::http::error::{HttpError, HttpResult, OrBail, bail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::schedule_overrides::tournament_players::RowMp;
-use crate::http::pages::tournaments::{TournamentContent, TournamentDay};
+use crate::http::pages::tournaments::TournamentContent;
 use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
+use crate::model::alternative_day::TournamentDay;
 use crate::model::user::User;
 use crate::mp::{Directory, Mp, MpRanking};
 use crate::tournament::{

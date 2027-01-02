@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ day.description }}{% endblock %}
+{% block title %}{{ day.title() }}{% endblock %}
 {% block page_title %}Turneu{% endblock %}
 {% block parent_page %}/tournaments{% endblock %}
 
@@ -8,7 +8,7 @@
 <main class="page-shell" hx-ws:connect="/tournaments/{{ day.date.to_iso() }}/ws">
     <header class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
-            <h1 class="text-2xl md:text-3xl font-bold wrap-break-word">{{ day.description }}</h1>
+            <h1 class="text-2xl md:text-3xl font-bold wrap-break-word">{{ day.title() }}</h1>
             <p class="text-base-content/70">{{ crate::utils::date_formats::weekday_as_str(day.date.weekday()) }}, {{ day.date.to_readable() }}, ora {{ day.start_time() }}</p>
         </div>
         {% if user.admin_panel_access %}

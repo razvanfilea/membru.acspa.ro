@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select date, COALESCE(description, '') as 'description!: String',\n        slots_start_hour as 'start_hour', slot_duration as 'duration', slot_capacity, consumes_reservation, tournament_format as 'format: TournamentFormat', slots_start_minute as 'start_minute'\n        from alternative_days where type = $1 and date = $2",
+  "query": "select date, description, slots_start_hour as start_hour,\n                coalesce(slots_start_minute, 0) as \"start_minute!: i64\", slot_duration as duration,\n                slot_capacity as capacity, consumes_reservation, tournament_format as \"format: TournamentFormat\"\n               from alternative_days where type = 'turneu' and date between $1 and $2 order by date desc",
   "describe": {
     "columns": [
       {
@@ -15,10 +15,15 @@
         }
       },
       {
-        "name": "description!: String",
+        "name": "description",
         "ordinal": 1,
         "type_info": "Text",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "alternative_days",
+            "name": "description"
+          }
+        }
       },
       {
         "name": "start_hour",
@@ -32,8 +37,14 @@
         }
       },
       {
-        "name": "duration",
+        "name": "start_minute!: i64",
         "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "duration",
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -43,8 +54,8 @@
         }
       },
       {
-        "name": "slot_capacity",
-        "ordinal": 4,
+        "name": "capacity",
+        "ordinal": 5,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -55,7 +66,7 @@
       },
       {
         "name": "consumes_reservation",
-        "ordinal": 5,
+        "ordinal": 6,
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -66,23 +77,12 @@
       },
       {
         "name": "format: TournamentFormat",
-        "ordinal": 6,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "alternative_days",
             "name": "tournament_format"
-          }
-        }
-      },
-      {
-        "name": "start_minute",
-        "ordinal": 7,
-        "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "alternative_days",
-            "name": "slots_start_minute"
           }
         }
       }
@@ -92,14 +92,14 @@
     },
     "nullable": [
       false,
+      true,
       false,
       false,
       false,
       true,
       false,
-      false,
-      true
+      false
     ]
   },
-  "hash": "11b75f0ccae00c28f8f94832e346aded35817012298f9095f5852473c8822d5f"
+  "hash": "5e7b34adc49aac425e0efd8a7b93867070a584c15412f4a320fe9a074550124f"
 }

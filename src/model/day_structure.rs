@@ -1,3 +1,4 @@
+use crate::model::alternative_day::{DayType, clean_description, tournament_title};
 use crate::model::location::Location;
 use crate::tournament::TournamentFormat;
 use sqlx::{SqliteExecutor, query};
@@ -23,12 +24,26 @@ pub struct Slot {
     pub start: i64,
     pub end: i64,
     pub capacity: i64,
-    pub is_tournament: bool,
+    /// `None` for the regular slots
+    pub tournament: Option<TournamentFormat>,
 }
 
 impl Slot {
     pub fn hour(&self) -> u8 {
         (self.start / 60) as u8
+    }
+
+    pub fn is_tournament(&self) -> bool {
+        self.tournament.is_some()
+    }
+
+    /// Only teams can sign up
+    pub fn is_for_teams(&self) -> bool {
+        self.tournament == Some(TournamentFormat::Teams)
+    }
+
+    pub fn has_drawn_teams(&self) -> bool {
+        self.tournament == Some(TournamentFormat::DrawnTeams)
     }
 
     pub fn start_minute(&self) -> i64 {
@@ -55,8 +70,9 @@ fn format_minutes(minutes: i64) -> String {
 #[derive(Debug, Clone, PartialEq)]
 pub struct DayStructure {
     pub slots: Vec<Slot>,
+    /// What was written for a holiday, or the title of the tournament
     pub description: Option<String>,
-    pub format: TournamentFormat,
+    pub is_holiday: bool,
 }
 
 impl DayStructure {
@@ -69,7 +85,7 @@ impl DayStructure {
                     start,
                     end: start + duration,
                     capacity,
-                    is_tournament: false,
+                    tournament: None,
                 }
             })
             .collect();
@@ -77,7 +93,7 @@ impl DayStructure {
         Self {
             slots,
             description: None,
-            format: TournamentFormat::Singles,
+            is_holiday: false,
         }
     }
 
@@ -95,13 +111,7 @@ impl DayStructure {
     }
 
     pub fn tournament(&self) -> Option<&Slot> {
-        self.slots.iter().find(|slot| slot.is_tournament)
-    }
-
-    /// Only teams can sign up at this hour
-    pub fn is_for_teams(&self, hour: u8) -> bool {
-        self.format == TournamentFormat::Teams
-            && self.slot_at(hour).is_some_and(|slot| slot.is_tournament)
+        self.slots.iter().find(|slot| slot.is_tournament())
     }
 
     pub fn slot_at(&self, hour: u8) -> Option<&Slot> {
@@ -122,7 +132,7 @@ impl DayStructure {
         };
 
         let Some(day) = query!(
-            r#"select type as kind, slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description,
+            r#"select type as "kind: DayType", slots_start_hour, slots_start_minute, slot_duration, slots_per_day, description,
                 slot_capacity, tournament_format as "format: TournamentFormat"
              from alternative_days where date = $1"#,
             date
@@ -133,26 +143,29 @@ impl DayStructure {
             return Ok(Self::regular(schedule, capacity));
         };
 
-        let mut structure = if day.kind == "turneu" {
+        let description = day.description.as_deref();
+        Ok(if day.kind == DayType::Tournament {
             let start = day.slots_start_hour * 60 + day.slots_start_minute.unwrap_or(0);
-            Self::regular(schedule, capacity).with_tournament(Slot {
+            let mut structure = Self::regular(schedule, capacity).with_tournament(Slot {
                 start,
                 end: start + day.slot_duration * 60,
                 capacity: day.slot_capacity.unwrap_or(capacity),
-                is_tournament: true,
-            })
+                tournament: Some(day.format),
+            });
+            structure.description = Some(tournament_title(description).to_string());
+            structure
         } else {
             let schedule = Schedule {
                 start_hour: day.slots_start_hour,
                 slot_duration: day.slot_duration,
                 slots_per_day: day.slots_per_day,
             };
-            Self::regular(schedule, capacity)
-        };
-        structure.description = day.description;
-        structure.format = day.format;
-
-        Ok(structure)
+            Self {
+                description: clean_description(description).map(str::to_string),
+                is_holiday: true,
+                ..Self::regular(schedule, capacity)
+            }
+        })
     }
 }
 
@@ -173,12 +186,12 @@ mod tests {
             start,
             end: start + hours * 60,
             capacity: 14,
-            is_tournament: true,
+            tournament: Some(TournamentFormat::Singles),
         });
 
         day.slots
             .iter()
-            .filter(|slot| !slot.is_tournament)
+            .filter(|slot| !slot.is_tournament())
             .map(|slot| format!("{}-{}", slot.start_time(), slot.end_time()))
             .collect()
     }

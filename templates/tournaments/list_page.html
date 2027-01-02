@@ -12,7 +12,7 @@
         <span class="block">{{ day.short_month() }}</span>
     </time>
     <div class="grow min-w-0">
-        <p class="font-semibold wrap-break-word">{{ day.description }}</p>
+        <p class="font-semibold wrap-break-word">{{ day.title() }}</p>
         <p class="mt-1 text-sm text-base-content/60">{{ day.start_time() }}
             {%- if let Some(sign_ups) = sign_ups %} · {% if sign_ups.is_full() %}<span class="font-semibold text-warning">Complet</span>
             {%- else %}{{ sign_ups.count }} din {{ sign_ups.capacity }} {% if day.has_formed_teams() %}echipe{% else %}înscriși{% endif %}{% endif %}{% endif %}</p>

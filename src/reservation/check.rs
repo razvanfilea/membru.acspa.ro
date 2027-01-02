@@ -100,7 +100,7 @@ pub async fn is_reservation_possible(
     check_parameters_validity(now, user, selected_date, selected_hour)?;
 
     let is_team = referral.is_some_and(|r| Team::parse(r.created_for).is_some());
-    if day_structure.is_for_teams(selected_hour) && !is_team {
+    if slot.is_for_teams() && !is_team {
         return Err(ReservationError::TeamsOnly);
     }
 

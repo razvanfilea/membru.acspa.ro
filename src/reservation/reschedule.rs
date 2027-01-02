@@ -10,7 +10,7 @@ fn removed_slots<'a>(
     new: &'a DayStructure,
 ) -> impl Iterator<Item = &'a Slot> {
     old.slots.iter().filter(|slot| {
-        if slot.is_tournament {
+        if slot.is_tournament() {
             new.tournament().is_none()
         } else {
             !new.slots.contains(slot)

@@ -2,17 +2,16 @@ use crate::http::AppState;
 use crate::http::error::{HttpError, HttpResult, OrBail};
 use crate::http::pages::AuthSession;
 use crate::http::pages::admin::CalendarUrl;
-use crate::http::pages::admin::schedule_overrides::holidays::get_holiday;
 use crate::http::pages::admin::schedule_overrides::restrictions::get_restrictions_for_day;
-use crate::http::pages::admin::schedule_overrides::tournaments::get_tournament_day;
-use crate::http::pages::admin::schedule_overrides::{AlternativeDay, AlternativeDayType};
 use crate::http::pages::home::socket::HoursTemplate;
 use crate::http::response::hx_notify;
 use crate::http::template_into_response::TemplateIntoResponse;
+use crate::model::alternative_day::DayType;
 use crate::model::day_structure::DayStructure;
 use crate::model::restriction::Restriction;
 use crate::model::user::User;
 use crate::reservation::is_within_history_retention;
+use crate::tournament::fetch_registrations;
 use crate::utils::date_formats::{self, DateFormatExt, IsoDate};
 use crate::utils::dates::DateRangeIter;
 use crate::utils::local_date;
@@ -22,6 +21,7 @@ use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{Path, Query, State, WebSocketUpgrade};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
+use itertools::Itertools;
 use serde::Deserialize;
 use sqlx::{query, query_scalar};
 use std::collections::HashMap;
@@ -58,8 +58,6 @@ pub(crate) struct DayEvents {
 struct DayDetails {
     date: Date,
     is_past: bool,
-    holiday: Option<AlternativeDay>,
-    tournament: Option<AlternativeDay>,
     restrictions: Vec<Restriction>,
     day_structure: DayStructure,
     hours: String,
@@ -69,21 +67,22 @@ struct DayDetails {
 
 impl DayDetails {
     async fn fetch(state: &AppState, date: Date, user: &User) -> HttpResult<Self> {
-        let tournament = get_tournament_day(&state.read_pool, date).await?;
         let is_past = date < local_date();
 
         Ok(Self {
             date,
             is_past,
-            holiday: get_holiday(&state.read_pool, date).await?,
             restrictions: get_restrictions_for_day(&state.read_pool, date).await?,
             day_structure: DayStructure::fetch_or_default(&state.read_pool, date, &state.location)
                 .await?,
             hours: HoursTemplate::create_response(state, date, user, !is_past)
                 .await
                 .or_bail("Orele nu au putut fi încărcate")?,
-            tournament_participants: get_tournament_participants(state, &tournament).await?,
-            tournament,
+            tournament_participants: fetch_registrations(&state.read_pool, state.location.id, date)
+                .await?
+                .into_iter()
+                .map(|registration| registration.full_name)
+                .join("\n"),
         })
     }
 
@@ -218,7 +217,7 @@ pub(crate) async fn get_day_markers(
     let mut markers = get_reservation_counts(state, from, to).await?;
 
     let alternative_days = query!(
-        r#"select date as "date: Date", type as kind from alternative_days where date between $1 and $2"#,
+        r#"select date as "date: Date", type as "kind: DayType" from alternative_days where date between $1 and $2"#,
         from,
         to
     )
@@ -226,10 +225,9 @@ pub(crate) async fn get_day_markers(
     .await?;
     for day in alternative_days {
         let events = markers.entry(day.date).or_default();
-        if day.kind == AlternativeDayType::Holiday.as_ref() {
-            events.has_holiday = true;
-        } else if day.kind == AlternativeDayType::Tournament.as_ref() {
-            events.has_tournament = true;
+        match day.kind {
+            DayType::Holiday => events.has_holiday = true,
+            DayType::Tournament => events.has_tournament = true,
         }
     }
 
@@ -280,30 +278,6 @@ async fn get_reservation_counts(
             (row.date, events)
         })
         .collect())
-}
-
-async fn get_tournament_participants(
-    state: &AppState,
-    tournament: &Option<AlternativeDay>,
-) -> sqlx::Result<String> {
-    let Some(tournament) = tournament else {
-        return Ok(String::new());
-    };
-
-    let participants = query_scalar!(
-        r#"select ifnull(r.created_for, u.name) as "name: String"
-           from reservations r
-           inner join users u on r.user_id = u.id
-           where r.date = $1 and r.location = $2 and r.hour = $3 and r.cancelled = 0 and r.in_waiting = 0
-           order by r.created_at"#,
-        tournament.date,
-        state.location.id,
-        tournament.start_hour
-    )
-    .fetch_all(&state.read_pool)
-    .await?;
-
-    Ok(participants.join("\n"))
 }
 
 /// Tells the open pages to reload the day, and the form that changed it to close

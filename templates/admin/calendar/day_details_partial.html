@@ -25,7 +25,7 @@
     {{ day.weekday() }}
     <span class="font-normal text-base-content/60">{{ day.date.to_readable() }}</span>
 </h2>
-{% if day.holiday.is_some() %}
+{% if day.day_structure.is_holiday %}
 <p class="text-success">Zi liberă</p>
 {% endif %}
 
@@ -44,7 +44,7 @@
     {% endif %}
 
     {% if !day.is_past %}
-    {% if day.tournament.is_some() %}
+    {% if day.day_structure.tournament().is_some() %}
     <a href="/admin/tournaments/edit/{{ date }}" class="action-link">
         <span class="material-symbols-outlined text-warning">edit</span>
         <span class="font-medium grow">Editează turneul</span>
@@ -52,7 +52,7 @@
     </a>
     {% endif %}
 
-    {% if day.holiday.is_some() %}
+    {% if day.day_structure.is_holiday %}
     <div>
         <div class="slot-actions">
             <button type="button" class="action-link w-full text-left cursor-pointer"
@@ -66,7 +66,7 @@
     </div>
     {% endif %}
 
-    {% if day.holiday.is_none() && day.tournament.is_none() %}
+    {% if !day.day_structure.is_holiday && day.day_structure.tournament().is_none() %}
     {% call day_form("add_holiday", "/admin/holiday", ("event_available", "text-success"), "Marchează zi liberă", "Marchează zi liberă") %}
     <label class="floating-label">
         <span>Descriere</span>
@@ -103,7 +103,7 @@
     {% endif %}
     {% endif %}
 
-    {% if !day.is_past && day.holiday.is_none() && day.tournament.is_none() %}
+    {% if !day.is_past && !day.day_structure.is_holiday && day.day_structure.tournament().is_none() %}
     <a href="/admin/tournaments/new?date={{ date }}" class="action-link">
         <span class="material-symbols-outlined text-warning">trophy</span>
         <span class="font-medium grow">Adaugă turneu</span>

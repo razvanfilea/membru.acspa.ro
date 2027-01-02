@@ -1,0 +1,35 @@
+{
+  "db_name": "SQLite",
+  "query": "select case when r.created_for is null then r.user_id end as \"user_id: i64\",\n                  coalesce(r.created_for, u.nickname, u.name) as \"name!: String\",\n                  coalesce(r.created_for, u.name) as \"full_name!: String\"\n           from reservations r\n           inner join users u on r.user_id = u.id\n           inner join alternative_days d on d.date = r.date and d.type = 'turneu' and d.slots_start_hour = r.hour\n           where r.date = $1 and r.location = $2 and r.cancelled = 0 and r.in_waiting = 0\n           order by r.created_at",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "name!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "full_name!: String",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "d58f108267ff272dea4f4b695c73f9a6fbd3d594b8333d127cae40d681d76faf"
+}

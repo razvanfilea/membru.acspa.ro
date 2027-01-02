@@ -67,8 +67,8 @@ pub async fn profile_page(auth_session: AuthSession, State(state): State<AppStat
         upcoming.push(Upcoming {
             hours: slot.map_or_else(|| reservation.start_time(), Slot::hours),
             tournament: slot
-                .filter(|slot| slot.is_tournament)
-                .map(|_| day.description.clone().unwrap_or("Turneu".to_string())),
+                .filter(|slot| slot.is_tournament())
+                .and(day.description.clone()),
             reservation,
         });
     }
