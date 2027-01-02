@@ -152,6 +152,7 @@ async fn draw_page(
         teams: Vec<TeamRow>,
     }
 
+    ensure_can_make_draw(&user)?;
     let date = *date;
     let mut tx = state.read_pool.begin().await?;
     let day = TournamentDay::fetch(tx.as_mut(), date)
@@ -349,11 +350,21 @@ fn single_group() -> usize {
     1
 }
 
+fn ensure_can_make_draw(user: &User) -> HttpResult<()> {
+    if user.can_make_draw() {
+        Ok(())
+    } else {
+        Err(bail("Nu ai acces la tragerea la sorți"))
+    }
+}
+
 async fn save_draw(
     State(state): State<AppState>,
+    user: User,
     Path(date): Path<IsoDate>,
     Form(form): Form<DrawForm>,
 ) -> HttpResult {
+    ensure_can_make_draw(&user)?;
     let date = *date;
     let mut tx = state.write_pool.begin().await?;
     let day = TournamentDay::fetch(tx.as_mut(), date)
@@ -380,7 +391,12 @@ async fn save_draw(
     Ok(hx_redirect(format!("/tournaments/{}", date.to_iso())))
 }
 
-async fn remove_draw(State(state): State<AppState>, Path(date): Path<IsoDate>) -> HttpResult {
+async fn remove_draw(
+    State(state): State<AppState>,
+    user: User,
+    Path(date): Path<IsoDate>,
+) -> HttpResult {
+    ensure_can_make_draw(&user)?;
     let mut tx = state.write_pool.begin().await?;
     delete_draw(&mut tx, *date).await?;
     tx.commit().await?;
@@ -392,7 +408,7 @@ async fn remove_draw(State(state): State<AppState>, Path(date): Path<IsoDate>) -
 
 async fn changed(state: &AppState, date: Date) -> HttpResult {
     state.tournament_changed();
-    TournamentContent::fetch(state, date, true)
+    TournamentContent::fetch(state, date, true, false)
         .await?
         .try_into_response()
 }

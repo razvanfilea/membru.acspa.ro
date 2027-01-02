@@ -19,7 +19,7 @@
                 Editează
             </a>
             {% endif %}
-            {% if content.draw.is_some() %}
+            {% if content.draw.is_some() && user.can_make_draw() %}
             <a href="/admin/tournaments/{{ day.date.to_iso() }}/draw" class="btn btn-soft">
                 <span class="material-symbols-outlined">tune</span>
                 Tragere la sorți

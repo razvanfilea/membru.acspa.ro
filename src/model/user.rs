@@ -75,6 +75,11 @@ impl User {
         self.nickname.as_deref().unwrap_or(&self.name)
     }
 
+    pub fn can_make_draw(&self) -> bool {
+        let allowed = std::env::var("TOURNAMENT_DRAW_USERS").unwrap_or_default();
+        self.admin_panel_access && is_listed(&self.email, &allowed)
+    }
+
     pub async fn fetch_by_email(
         executor: impl SqliteExecutor<'_>,
         email: &str,
@@ -102,6 +107,11 @@ impl User {
         .await?;
         Ok(count > 0)
     }
+}
+
+fn is_listed(email: &str, list: &str) -> bool {
+    list.split(',')
+        .any(|listed| listed.trim().eq_ignore_ascii_case(email.trim()))
 }
 
 impl UserDetails {
@@ -139,4 +149,18 @@ impl UserDetails {
 pub struct UserCredentials {
     pub email: String,
     pub password: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_listed;
+
+    #[test]
+    fn only_listed_emails_match() {
+        let list = "first@example.com, Second@example.com";
+        assert!(is_listed("first@example.com", list));
+        assert!(is_listed("second@example.com", list));
+        assert!(!is_listed("third@example.com", list));
+        assert!(!is_listed("first@example.com", ""));
+    }
 }

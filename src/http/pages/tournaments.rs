@@ -450,6 +450,7 @@ impl DrawView {
 pub struct TournamentContent {
     date: Date,
     is_admin: bool,
+    can_draw: bool,
     is_doubles: bool,
     is_past: bool,
     draw: Option<DrawView>,
@@ -457,7 +458,12 @@ pub struct TournamentContent {
 }
 
 impl TournamentContent {
-    pub async fn fetch(state: &AppState, date: Date, is_admin: bool) -> sqlx::Result<Self> {
+    pub async fn fetch(
+        state: &AppState,
+        date: Date,
+        is_admin: bool,
+        can_draw: bool,
+    ) -> sqlx::Result<Self> {
         let mut tx = state.read_pool.begin().await?;
         let day = TournamentDay::fetch(tx.as_mut(), date).await?;
         let draw = Tournament::fetch(tx.as_mut(), date).await?;
@@ -470,6 +476,7 @@ impl TournamentContent {
         Ok(Self {
             date,
             is_admin,
+            can_draw,
             is_doubles: day.is_some_and(|day| day.is_doubles()),
             is_past: date < local_date(),
             draw: draw.map(|t| DrawView::new(&t)),
@@ -494,7 +501,9 @@ async fn tournament_page(
     let day = TournamentDay::fetch(&state.read_pool, *date)
         .await?
         .or_bail("Nu există acest turneu")?;
-    let content = TournamentContent::fetch(&state, *date, user.admin_panel_access).await?;
+    let content =
+        TournamentContent::fetch(&state, *date, user.admin_panel_access, user.can_make_draw())
+            .await?;
 
     TournamentPage { user, day, content }.try_into_response()
 }
@@ -575,11 +584,13 @@ async fn handle_ws(
     Path(date): Path<IsoDate>,
     ws: WebSocketUpgrade,
 ) -> HttpResult {
-    Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, *date, user.admin_panel_access)))
+    Ok(ws.on_upgrade(move |socket| handle_socket(socket, state, *date, user)))
 }
 
 /// Sends the tournament when it is different, and once at the start for what was missed while disconnected
-async fn handle_socket(mut socket: WebSocket, state: AppState, date: Date, is_admin: bool) {
+async fn handle_socket(mut socket: WebSocket, state: AppState, date: Date, user: User) {
+    let is_admin = user.admin_panel_access;
+    let can_draw = user.can_make_draw();
     let mut changes = state.watch_tournaments();
     // The sign-ups are shown until the draw is made
     let mut reservations = state.watch_reservations();
@@ -598,7 +609,7 @@ async fn handle_socket(mut socket: WebSocket, state: AppState, date: Date, is_ad
                 if changed.is_err() {
                     return;
                 }
-                let content = match TournamentContent::fetch(&state, date, is_admin).await {
+                let content = match TournamentContent::fetch(&state, date, is_admin, can_draw).await {
                     Ok(content) => content.to_string(),
                     Err(e) => {
                         error!("Database error fetching the tournament on {date}: {e}");

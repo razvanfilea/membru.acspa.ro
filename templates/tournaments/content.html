@@ -83,7 +83,7 @@
     </details>
     {% endif %}
 {% else %}
-    {% if is_admin && !is_past %}
+    {% if can_draw && !is_past %}
     <a href="/admin/tournaments/{{ date.to_iso() }}/draw" class="btn btn-primary btn-lg">
         <span class="material-symbols-outlined">play_arrow</span>
         Pregătește meciurile
