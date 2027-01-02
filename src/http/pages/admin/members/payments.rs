@@ -3,7 +3,7 @@ use crate::http::error::{HttpResult, OrBail, OrBailWith};
 use crate::http::pages::admin::members::payments_summary::{
     ViewYear, payments_changed_response, view_year_or_current,
 };
-use crate::model::payment_context::PaymentContext;
+use crate::model::member_payments::MemberPayments;
 use crate::model::user::{User, UserDetails};
 use crate::utils::dates::YearMonth;
 use crate::utils::local_date;
@@ -92,13 +92,13 @@ fn parse_month_allocations(
 
 fn validate_allocations(
     requested: &[YearMonth],
-    ctx: &PaymentContext,
+    existing: &MemberPayments,
 ) -> Result<(), PaymentValidationError> {
     for &month in requested {
-        if ctx.is_month_paid(month) {
+        if existing.payment_for(month).is_some() {
             return Err(PaymentValidationError::MonthAlreadyPaid(month));
         }
-        if ctx.is_month_in_break(month) {
+        if existing.break_in(month).is_some() {
             return Err(PaymentValidationError::MonthInBreak(month));
         }
     }
@@ -122,9 +122,9 @@ pub(super) async fn add_payment(
 
     let mut tx = state.write_pool.begin().await?;
 
-    let ctx = PaymentContext::fetch(tx.as_mut(), member_id).await?;
+    let existing = MemberPayments::fetch(tx.as_mut(), member_id).await?;
 
-    validate_allocations(&requested_allocations, &ctx).or_bail_with(|e| e)?;
+    validate_allocations(&requested_allocations, &existing).or_bail_with(|e| e)?;
 
     let notes = form.notes.filter(|notes| !notes.is_empty());
     let payment_id = query!(
@@ -261,22 +261,22 @@ mod tests {
 
     #[test]
     fn test_validate_allocations() {
-        let ctx = PaymentContext::new(vec![], vec![]);
+        let existing = MemberPayments::new(vec![], vec![]);
         let months = vec![
             YearMonth::new(2024, Month::January),
             YearMonth::new(2024, Month::February),
         ];
-        assert_eq!(validate_allocations(&months, &ctx), Ok(()));
+        assert_eq!(validate_allocations(&months, &existing), Ok(()));
 
         let paid_month = YearMonth::new(2024, Month::January);
-        let ctx = PaymentContext::new(vec![paid_month], vec![]);
+        let existing = MemberPayments::new(vec![paid_month], vec![]);
         let months = vec![paid_month, YearMonth::new(2024, Month::February)];
         assert_eq!(
-            validate_allocations(&months, &ctx),
+            validate_allocations(&months, &existing),
             Err(PaymentValidationError::MonthAlreadyPaid(paid_month))
         );
 
-        let ctx = PaymentContext::new(
+        let existing = MemberPayments::new(
             vec![],
             vec![PaymentBreak::make_break(
                 date!(2024 - 03 - 01),
@@ -286,14 +286,14 @@ mod tests {
         let break_month = YearMonth::new(2024, Month::April);
         let months = vec![YearMonth::new(2024, Month::January), break_month];
         assert_eq!(
-            validate_allocations(&months, &ctx),
+            validate_allocations(&months, &existing),
             Err(PaymentValidationError::MonthInBreak(break_month))
         );
 
         // Multiple issues returns first error (paid month comes first)
         let paid_month = YearMonth::new(2024, Month::January);
         let break_month = YearMonth::new(2024, Month::April);
-        let ctx = PaymentContext::new(
+        let existing = MemberPayments::new(
             vec![paid_month],
             vec![PaymentBreak::make_break(
                 date!(2024 - 04 - 01),
@@ -302,7 +302,7 @@ mod tests {
         );
         let months = vec![paid_month, break_month];
         assert_eq!(
-            validate_allocations(&months, &ctx),
+            validate_allocations(&months, &existing),
             Err(PaymentValidationError::MonthAlreadyPaid(paid_month))
         );
     }

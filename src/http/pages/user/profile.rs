@@ -6,6 +6,7 @@ use crate::http::pages::admin::members::payments_summary::{
 use crate::http::response::hx_refresh;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::day_structure::{DayStructure, Slot};
+use crate::model::member_payments::MemberPayments;
 use crate::model::role::UserRole;
 use crate::model::user::{User, UserDetails};
 use crate::model::user_reservation::{GroupedUserReservations, ReservationsCount, UserReservation};
@@ -27,8 +28,8 @@ struct Upcoming {
 pub async fn profile_page(auth_user: User, State(state): State<AppState>) -> HttpResult {
     #[derive(Template)]
     #[template(path = "user/profile_page.html")]
-    struct ProfileTemplate {
-        user: UserDetails,
+    struct ProfileTemplate<'a> {
+        user: &'a UserDetails,
         mp: Option<Mp>,
         upcoming: Vec<Upcoming>,
         reservations: Vec<GroupedUserReservations>,
@@ -36,7 +37,7 @@ pub async fn profile_page(auth_user: User, State(state): State<AppState>) -> Htt
         this_weeks_reservations: ReservationsCount,
         max_reservations: ReservationsCount,
         current_year: i32,
-        status_grid: Option<StatusGridTemplate>,
+        status_grid: Option<StatusGridTemplate<'a>>,
     }
 
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
@@ -48,11 +49,7 @@ pub async fn profile_page(auth_user: User, State(state): State<AppState>) -> Htt
         ReservationsCount::fetch_user_week(&state.read_pool, &auth_user, current_date).await?;
 
     let current_year = current_date.year();
-    let status_grid = if user.pays_monthly_fee() {
-        Some(StatusGridTemplate::fetch(&state.read_pool, user.clone(), current_year, false).await?)
-    } else {
-        None
-    };
+    let payments = MemberPayments::fetch(&mut *state.read_pool.acquire().await?, user.id).await?;
 
     let mut upcoming = Vec::new();
     for reservation in
@@ -81,7 +78,7 @@ pub async fn profile_page(auth_user: User, State(state): State<AppState>) -> Htt
         )
         .await?,
         mp: MpRanking::fetch(&state.read_pool).await?.find_member(&user),
-        user,
+        user: &user,
         show_cancelled: false,
         this_weeks_reservations,
         max_reservations: ReservationsCount {
@@ -89,7 +86,9 @@ pub async fn profile_page(auth_user: User, State(state): State<AppState>) -> Htt
             guest: role.guest_reservations,
         },
         current_year,
-        status_grid,
+        status_grid: user
+            .pays_monthly_fee()
+            .then(|| StatusGridTemplate::new(&user, &payments, current_year, false)),
     }
     .try_into_response()
 }
@@ -176,7 +175,7 @@ pub async fn payment_status_partial(
     Path(year): Path<i32>,
 ) -> HttpResult {
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
-    build_status_grid_response(&state.read_pool, user, year, false).await
+    build_status_grid_response(&state.read_pool, &user, year, false).await
 }
 
 #[derive(Deserialize)]

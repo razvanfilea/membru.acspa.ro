@@ -13,7 +13,8 @@ use crate::http::pages::admin::members::payments_summary::{
 };
 use crate::http::response::{hx_notify_with, hx_redirect, hx_refresh};
 use crate::http::template_into_response::TemplateIntoResponse;
-use crate::model::payment::{PaymentBreak, PaymentWithAllocations};
+use crate::model::member_payments::MemberPayments;
+use crate::model::payment::PaymentBreak;
 use crate::model::role::UserRole;
 use crate::model::user::{User, UserDetails};
 use crate::model::user_reservation::GroupedUserReservations;
@@ -385,17 +386,17 @@ async fn view_member_page(
 ) -> HttpResult {
     #[derive(Template)]
     #[template(path = "admin/members/view_page.html")]
-    struct ViewMemberTemplate {
+    struct ViewMemberTemplate<'a> {
         user: User,
-        member: UserDetails,
+        member: &'a UserDetails,
         mp: Option<Mp>,
         current_date: Date,
         reservations: Vec<GroupedUserReservations>,
-        breaks: Vec<PaymentBreak>,
-        status_grid: StatusGridTemplate,
+        breaks: &'a [PaymentBreak],
+        status_grid: StatusGridTemplate<'a>,
     }
 
-    impl ViewMemberTemplate {
+    impl ViewMemberTemplate<'_> {
         /// An email that reminds the member to pay
         fn fee_mail_href(&self) -> String {
             format!(
@@ -408,10 +409,7 @@ async fn view_member_page(
     let current_date = local_date();
     let current_year = current_date.year();
     let member = UserDetails::fetch(&state.read_pool, member_id).await?;
-    let payments = PaymentWithAllocations::fetch_for_user(&state.read_pool, member_id).await?;
-    let breaks = PaymentBreak::fetch_for_user(&state.read_pool, member_id).await?;
-    let status_grid =
-        StatusGridTemplate::new(member.clone(), current_year, true, payments, &breaks);
+    let payments = MemberPayments::fetch(&mut *state.read_pool.acquire().await?, member_id).await?;
 
     ViewMemberTemplate {
         user,
@@ -426,9 +424,9 @@ async fn view_member_page(
         mp: MpRanking::fetch(&state.read_pool)
             .await?
             .find_member(&member),
-        member,
-        breaks,
-        status_grid,
+        member: &member,
+        breaks: &payments.breaks,
+        status_grid: StatusGridTemplate::new(&member, &payments, current_year, true),
     }
     .try_into_response()
 }

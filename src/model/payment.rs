@@ -1,12 +1,9 @@
 use crate::utils::dates::YearMonth;
-use sqlx::{SqliteExecutor, SqlitePool, query, query_as};
-use time::{Date, Month, OffsetDateTime};
+use time::{Date, OffsetDateTime};
 
 #[derive(Debug, Clone)]
 pub struct PaymentBreak {
     pub id: i64,
-    #[allow(dead_code)]
-    pub user_id: i64,
     pub start_date: Date,
     pub end_date: Date,
     pub reason: Option<String>,
@@ -20,7 +17,6 @@ impl PaymentBreak {
     pub fn make_break(start_date: Date, end_date: Date) -> Self {
         Self {
             id: 1,
-            user_id: 1,
             start_date,
             end_date,
             reason: None,
@@ -32,21 +28,6 @@ impl PaymentBreak {
 }
 
 impl PaymentBreak {
-    pub async fn fetch_for_user(
-        executor: impl SqliteExecutor<'_>,
-        user_id: i64,
-    ) -> sqlx::Result<Vec<Self>> {
-        query_as!(
-            PaymentBreak,
-            "select m.*, u.name as created_by_name
-             from payment_breaks m join users u on u.id = m.created_by
-             where user_id = $1 order by start_date desc",
-            user_id
-        )
-        .fetch_all(executor)
-        .await
-    }
-
     pub fn length_in_months(&self) -> i32 {
         (self.end_date.year() - self.start_date.year()) * 12
             + (self.end_date.month() as u8 as i32 - self.start_date.month() as u8 as i32)
@@ -62,8 +43,6 @@ pub struct PaymentWithAllocations {
     pub notes: Option<String>,
     pub allocations: Vec<YearMonth>,
     pub created_at: OffsetDateTime,
-    #[allow(dead_code)]
-    pub created_by: i64,
     pub created_by_name: String,
 }
 
@@ -81,46 +60,24 @@ impl PaymentWithAllocations {
         format_amount(self.amount)
     }
 
-    pub async fn fetch_for_user(pool: &SqlitePool, user_id: i64) -> sqlx::Result<Vec<Self>> {
-        let payments = query!(
-            "select p.id, amount, payment_date, notes, created_at, created_by, u.name as created_by_name from payments p
-             join users u on u.id = p.created_by
-             where user_id = $1 order by payment_date desc",
-            user_id
-        )
-        .fetch_all(pool)
-        .await?;
+    /// The part of the payment that is for a single month
+    pub fn amount_per_month(&self) -> i64 {
+        self.amount / self.allocations.len().max(1) as i64
+    }
+}
 
-        let all_allocations = query!(
-            "select payment_id, year as 'year: i32', month as 'month: u8' from payment_allocations
-             where payment_id in (select id from payments where user_id = ?)
-             order by year desc, month desc",
-            user_id,
-        )
-        .fetch_all(pool)
-        .await?;
-
-        Ok(payments
-            .into_iter()
-            .map(|p| {
-                let allocations = all_allocations
-                    .iter()
-                    .filter(|a| a.payment_id == p.id)
-                    .filter_map(|a| Some(YearMonth::new(a.year, Month::try_from(a.month).ok()?)))
-                    .collect();
-
-                PaymentWithAllocations {
-                    id: p.id,
-                    amount: p.amount,
-                    payment_date: p.payment_date,
-                    notes: p.notes.filter(|notes| !notes.is_empty()),
-                    created_at: p.created_at,
-                    created_by: p.created_by,
-                    created_by_name: p.created_by_name,
-                    allocations,
-                }
-            })
-            .collect())
+#[cfg(test)]
+impl PaymentWithAllocations {
+    pub fn make_payment(allocations: Vec<YearMonth>) -> Self {
+        Self {
+            id: 1,
+            amount: 5000,
+            payment_date: Date::MIN,
+            notes: None,
+            allocations,
+            created_at: OffsetDateTime::UNIX_EPOCH,
+            created_by_name: "Admin".to_string(),
+        }
     }
 }
 
@@ -146,15 +103,9 @@ mod tests {
 
     #[test]
     fn display_amount() {
-        let make_payment = |amount: i64| PaymentWithAllocations {
-            id: 1,
+        let make_payment = |amount| PaymentWithAllocations {
             amount,
-            payment_date: date!(2024 - 01 - 01),
-            notes: None,
-            allocations: vec![],
-            created_at: OffsetDateTime::UNIX_EPOCH,
-            created_by: 1,
-            created_by_name: "Admin".to_string(),
+            ..PaymentWithAllocations::make_payment(vec![])
         };
 
         assert_eq!(make_payment(10000).display_amount(), "100");

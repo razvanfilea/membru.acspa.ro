@@ -3,7 +3,7 @@ use crate::http::error::{HttpResult, OrBail, bail};
 use crate::http::pages::admin::members::payments_summary::{
     ViewYear, payments_changed_response, view_year_or_current,
 };
-use crate::model::payment_context::PaymentContext;
+use crate::model::member_payments::MemberPayments;
 use crate::model::user::{User, UserDetails};
 use crate::utils::date_formats;
 use crate::utils::dates::YearMonth;
@@ -53,13 +53,13 @@ pub(super) async fn add_break(
 
     let mut tx = state.write_pool.begin().await?;
 
-    let ctx = PaymentContext::fetch(tx.as_mut(), member_id).await?;
+    let existing = MemberPayments::fetch(tx.as_mut(), member_id).await?;
 
-    if ctx.overlaps_existing_break(start_date, end_date) {
+    if existing.overlaps_existing_break(start_date, end_date) {
         return Err(bail("Perioada se suprapune cu o pauză existentă"));
     }
 
-    if ctx.overlaps_existing_payment(start_date, end_date) {
+    if existing.overlaps_existing_payment(start_date, end_date) {
         return Err(bail("Perioada se suprapune cu o lună deja plătită"));
     }
 

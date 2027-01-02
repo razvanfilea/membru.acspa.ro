@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "select m.*, u.name as created_by_name\n             from payment_breaks m join users u on u.id = m.created_by\n             where user_id = $1 order by start_date desc",
+  "query": "select p.id, p.user_id, p.amount, p.payment_date, p.notes, p.created_at, u.name as created_by_name\n             from payments p join users u on u.id = p.created_by\n             where $1 is null or p.user_id = $1 order by p.payment_date desc",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "payment_breaks",
+            "table": "payments",
             "name": "id"
           }
         }
@@ -20,41 +20,41 @@
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "payment_breaks",
+            "table": "payments",
             "name": "user_id"
           }
         }
       },
       {
-        "name": "start_date",
+        "name": "amount",
         "ordinal": 2,
-        "type_info": "Date",
+        "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "payment_breaks",
-            "name": "start_date"
+            "table": "payments",
+            "name": "amount"
           }
         }
       },
       {
-        "name": "end_date",
+        "name": "payment_date",
         "ordinal": 3,
         "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "payment_breaks",
-            "name": "end_date"
+            "table": "payments",
+            "name": "payment_date"
           }
         }
       },
       {
-        "name": "reason",
+        "name": "notes",
         "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "payment_breaks",
-            "name": "reason"
+            "table": "payments",
+            "name": "notes"
           }
         }
       },
@@ -64,25 +64,14 @@
         "type_info": "Datetime",
         "origin": {
           "Table": {
-            "table": "payment_breaks",
+            "table": "payments",
             "name": "created_at"
           }
         }
       },
       {
-        "name": "created_by",
-        "ordinal": 6,
-        "type_info": "Integer",
-        "origin": {
-          "Table": {
-            "table": "payment_breaks",
-            "name": "created_by"
-          }
-        }
-      },
-      {
         "name": "created_by_name",
-        "ordinal": 7,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -102,9 +91,8 @@
       false,
       true,
       false,
-      false,
       false
     ]
   },
-  "hash": "521dc9c0ecc1965aa1542bef1da83c640fdcdce99c0d0462631835ccbc277541"
+  "hash": "cdf6c94e582b1edc60517d361d7074fe0484562112039dd989f708d9b4c5fbba"
 }

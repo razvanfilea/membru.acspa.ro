@@ -3,7 +3,7 @@
 
 {# Caller blocks only see locals, not template fields #}
 {% let start_year = member.member_since.year() %}
-{% let end_year = current_year + 1 %}
+{% let end_year = current_date.year() + 1 %}
 {% let active_year = selected_year.clone() %}
 {% let is_admin = admin_payments_status_grid %}
 {% let member_id = member.id %}
@@ -35,26 +35,26 @@
 
     <div class="section-body flex flex-col gap-4">
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-3">
-            {% for m in months_status_view %}
+            {% for (month, status) in payments.year_status(member, *selected_year, *current_date) %}
             <div class="month-cell
-                {% match m.status %}
-                    {% when MonthStatus::Paid with (notes) %}bg-success/15 text-success
-                    {% when MonthStatus::Break with (reason) %}bg-warning/15 text-warning
+                {% match status %}
+                    {% when MonthStatus::Paid with (payment) %}bg-success/15 text-success
+                    {% when MonthStatus::Break with (pause) %}bg-warning/15 text-warning
                     {% when MonthStatus::Unpaid %}bg-error/25 text-error
                     {% when MonthStatus::NotJoined %}bg-transparent opacity-40 text-base-content/50
                     {% when MonthStatus::Future %}bg-base-100 text-base-content/50
                 {% endmatch %}
             ">
                 <div class="flex justify-between items-center">
-                    <span class="text-xs font-bold uppercase opacity-70 leading-none">{{ date_formats::month_as_str(&m.month) }}</span>
+                    <span class="text-xs font-bold uppercase opacity-70 leading-none">{{ date_formats::month_as_str(&month) }}</span>
 
-                    {% match m.status %}
-                    {% when MonthStatus::Paid with (notes) %}
-                    <div class="tooltip tooltip-left" data-tip="{{ notes }}">
+                    {% match status %}
+                    {% when MonthStatus::Paid with (payment) %}
+                    <div class="tooltip tooltip-left" data-tip="{{ payment.notes.as_deref().unwrap_or_default() }}">
                         <span class="material-symbols-outlined text-base sm:text-lg leading-none">check_circle</span>
                     </div>
-                    {% when MonthStatus::Break with (reason) %}
-                    <div class="tooltip tooltip-left" data-tip="{{ reason }}">
+                    {% when MonthStatus::Break with (pause) %}
+                    <div class="tooltip tooltip-left" data-tip="{{ pause.reason.as_deref().unwrap_or_default() }}">
                         <span class="material-symbols-outlined text-base sm:text-lg cursor-help leading-none">pause_circle</span>
                     </div>
                     {% when MonthStatus::Unpaid %}
@@ -67,10 +67,10 @@
                 </div>
 
                 <div class="font-bold text-sm mt-0.5 sm:mt-1">
-                    {% match m.status %}
-                    {% when MonthStatus::Paid with (notes) %}
+                    {% match status %}
+                    {% when MonthStatus::Paid with (payment) %}
                     Achitat
-                    {% when MonthStatus::Break with (reason) %}
+                    {% when MonthStatus::Break with (pause) %}
                     Pauză
                     {% when MonthStatus::Unpaid %}
                     Restanță
@@ -82,18 +82,18 @@
                 </div>
 
                 {% if admin_payments_status_grid %}
-                {% match m.status %}
+                {% match status %}
                 {% when MonthStatus::Unpaid | MonthStatus::Future %}
                 <div class="flex flex-col gap-1 mt-2">
                     <button type="button"
                             class="btn btn-sm btn-primary btn-soft w-full gap-1"
-                            onclick="openPaymentModalForMonth({{ m.month_number() }}, {{ selected_year }})">
+                            onclick="openPaymentModalForMonth({{ u8::from(*month) }}, {{ selected_year }})">
                         <span class="material-symbols-outlined text-base">add_card</span>
                         Plată
                     </button>
                     <button type="button"
                             class="btn btn-sm btn-warning btn-soft w-full gap-1"
-                            onclick="openBreakModalForMonth({{ m.month_number() }}, {{ selected_year }})">
+                            onclick="openBreakModalForMonth({{ u8::from(*month) }}, {{ selected_year }})">
                         <span class="material-symbols-outlined text-base">pause_circle</span>
                         Pauză
                     </button>
@@ -118,13 +118,13 @@
             <h4 class="font-semibold">Plăți pentru {{ selected_year }}</h4>
             <span class="text-sm">
                 <span class="text-base-content/60" title="Partea din plăți alocată lunilor din {{ active_year }}">Total alocat pe {{ active_year }}:</span>
-                <span class="font-bold font-mono">{{ total_paid }}</span>
+                <span class="font-bold font-mono">{{ crate::model::payment::format_amount(payments.total_for_year(*selected_year)) }}</span>
                 <span class="text-xs text-base-content/60">RON</span>
             </span>
         </div>
 
         <div class="divided-grid mdl:grid-cols-2">
-            {% for payment in year_payments %}
+            {% for payment in self.year_payments() %}
             <div class="payment-card">
 
                 <button
@@ -185,16 +185,14 @@
                 </div>
 
             </div>
-            {% endfor %}
-
-            {% if year_payments.is_empty() %}
+            {% else %}
             {{ empty_state::simple("account_balance_wallet", "Nicio plată pentru acest an") }}
-            {% endif %}
+            {% endfor %}
         </div>
         {% endif %}
     </div>
 
     {% if is_admin %}
-    <script>window.paidMonths = {{ paid_months_json|safe }};</script>
+    <script>window.paidMonths = {{ self.paid_months_json()|safe }};</script>
     {% endif %}
 </section>
