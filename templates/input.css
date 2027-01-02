@@ -178,6 +178,10 @@
     .slot-actions:not(:has(*)) {
         @apply hidden!;
     }
+    /* Above the names, so they keep their space and nothing moves */
+    #hours .divided-grid > :has(.confirmation button) .slot-actions {
+        @apply invisible;
+    }
     /* It appears under the finger, so it ignores the second tap of a double tap */
     .confirmation-prompt {
         animation: ignore-taps 0.3s;
