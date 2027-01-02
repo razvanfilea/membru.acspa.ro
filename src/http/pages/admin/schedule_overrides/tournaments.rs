@@ -14,7 +14,7 @@ use crate::tournament::TournamentFormat;
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::Redirect;
 use axum::routing::{delete, get, post};
 use axum::{Form, Router};
@@ -39,11 +39,12 @@ pub fn router() -> Router<AppState> {
 #[template(path = "admin/tournaments/new_edit_page.html")]
 struct NewOrEditTournamentTemplate {
     user: User,
+    is_new: bool,
+    date: Option<Date>,
+    /// The values of the form, `None` for an empty one
+    day: Option<TournamentDay>,
     format: TournamentFormat,
-    current: Option<TournamentDay>,
     current_date: Date,
-    /// Filled in by the Thursday button of the list
-    free_thursday: Option<Date>,
 }
 
 /// The first Thursday after `date` without a tournament or a holiday
@@ -55,14 +56,51 @@ async fn next_free_thursday(conn: &mut SqliteConnection, date: Date) -> sqlx::Re
     Ok(thursday)
 }
 
-async fn new_tournament_page(State(state): State<AppState>, user: User) -> HttpResult {
-    let mut conn = state.read_pool.acquire().await?;
+/// The tournament that is usually played on Thursdays
+fn thursday_tournament(date: Date) -> TournamentDay {
+    TournamentDay {
+        date,
+        description: Some("Turneu Joi".to_string()),
+        start_hour: 18,
+        start_minute: 0,
+        duration: 4,
+        capacity: Some(14),
+        consumes_reservation: false,
+        format: TournamentFormat::Singles,
+    }
+}
+
+#[derive(Deserialize)]
+struct NewTournamentQuery {
+    date: Option<IsoDate>,
+    #[serde(default)]
+    thursday: bool,
+}
+
+async fn new_tournament_page(
+    State(state): State<AppState>,
+    user: User,
+    Query(query): Query<NewTournamentQuery>,
+) -> HttpResult {
+    let current_date = local_date();
+    let day = if query.thursday {
+        let mut conn = state.read_pool.acquire().await?;
+        let thursday = next_free_thursday(&mut conn, current_date).await?;
+        Some(thursday_tournament(thursday))
+    } else {
+        None
+    };
+
     NewOrEditTournamentTemplate {
         user,
+        is_new: true,
+        date: day
+            .as_ref()
+            .map(|day| day.date)
+            .or(query.date.map(|date| *date)),
+        day,
         format: TournamentFormat::Singles,
-        current: None,
-        current_date: local_date(),
-        free_thursday: Some(next_free_thursday(&mut conn, local_date()).await?),
+        current_date,
     }
     .try_into_response()
 }
@@ -171,16 +209,17 @@ async fn edit_tournament_page(
     Path(date): Path<IsoDate>,
 ) -> HttpResult {
     let date = *date;
-    let current = TournamentDay::fetch(&state.read_pool, date)
+    let day = TournamentDay::fetch(&state.read_pool, date)
         .await?
         .or_bail("Nu există acest turneu")?;
 
     NewOrEditTournamentTemplate {
         user,
-        format: current.format,
-        current: Some(current),
+        is_new: false,
+        date: Some(date),
+        format: day.format,
+        day: Some(day),
         current_date: local_date(),
-        free_thursday: None,
     }
     .try_into_response()
 }

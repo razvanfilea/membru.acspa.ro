@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% import "components/danger_zone.html" as danger_zone %}
 
-{% block page_title %}{% if current.is_none() %}Adaugă turneu{% else %}Editează turneul{% endif %}{% endblock %}
-{% block parent_page %}/tournaments{% if let Some(val) = current %}/{{ val.date.to_iso() }}{% endif %}{% endblock %}
+{% block page_title %}{% if is_new %}Adaugă turneu{% else %}Editează turneul{% endif %}{% endblock %}
+{% block parent_page %}/tournaments{% if !is_new %}/{{ date.to_iso() }}{% endif %}{% endblock %}
 
 {% macro format_card(value, icon, title, text, selected) %}
 <label class="card flex-row items-center gap-3 px-3 py-2 bg-base-100 transition-colors hover:bg-base-300
@@ -23,30 +23,27 @@
             <label class="floating-label col-span-4">
                 <span>Descriere</span>
                 <input name="description" type="text" class="input w-full" autocomplete="off" placeholder="Descriere"
-                       {% if let Some(val)=current %} value="{{ val.description.as_deref().unwrap_or_default() }}" {% endif %}/>
+                       {% if let Some(val)=day %} value="{{ val.description.as_deref().unwrap_or_default() }}" {% endif %}/>
             </label>
 
             <label class="floating-label col-span-2">
-                <span class="whitespace-nowrap">Data<span id="weekday"></span></span>
-                {% if let Some(val) = current %}
-                <input id="date" type="date" class="input w-full" value="{{ val.date }}" autocomplete="off" disabled/>
-                {% else %}
-                <input id="date" name="date" type="date" class="input w-full" required min="{{ current_date.to_iso() }}"/>
-                {% endif %}
+                <span>Data</span>
+                <input name="date" type="date" class="input w-full" value="{{ date.to_iso() }}" autocomplete="off"
+                       {% if is_new %}required min="{{ current_date.to_iso() }}"{% else %}disabled{% endif %}/>
             </label>
 
             <label class="floating-label">
                 <span>Ora</span>
-                <input id="start_hour" name="start_hour" type="number" inputmode="numeric" min="1" max="22"
+                <input name="start_hour" type="number" inputmode="numeric" min="1" max="22"
                        class="input w-full" placeholder="Ora" autocomplete="off" required
-                       {% if let Some(val)=current %} value="{{ val.start_hour }}" {% endif %}/>
+                       {% if let Some(val)=day %} value="{{ val.start_hour }}" {% endif %}/>
             </label>
 
             <label class="floating-label">
                 <span>Minut</span>
-                <input id="start_minute" name="start_minute" type="number" inputmode="numeric" min="0" max="59"
+                <input name="start_minute" type="number" inputmode="numeric" min="0" max="59"
                        class="input w-full" placeholder="Minut" autocomplete="off" required
-                       {% if let Some(val)=current %}
+                       {% if let Some(val)=day %}
                        value="{{ format!("{:02}", val.start_minute) }}"
                        {% else %}
                        value="00"
@@ -54,18 +51,18 @@
             </label>
 
             <label class="floating-label col-span-2">
-                <span class="whitespace-nowrap">Durata<span id="end_time"></span></span>
-                <input id="duration" name="duration" type="number" inputmode="numeric" min="1" max="8"
+                <span>Durata (în ore)</span>
+                <input name="duration" type="number" inputmode="numeric" min="1" max="8"
                        class="input w-full" placeholder="Durata (în ore)" autocomplete="off" required
-                       {% if let Some(val)=current %} value="{{ val.duration }}" {% endif %}/>
+                       {% if let Some(val)=day %} value="{{ val.duration }}" {% endif %}/>
             </label>
 
             <label class="floating-label col-span-2">
                 <span><span class="group-has-[[value=teams]:checked]/form:hidden">Locuri</span><span
                         class="hidden group-has-[[value=teams]:checked]/form:inline">Echipe</span></span>
-                <input id="capacity" name="capacity" type="number" inputmode="numeric" min="1" max="30"
+                <input name="capacity" type="number" inputmode="numeric" min="1" max="30"
                        class="input w-full" placeholder="Capacitate" autocomplete="off"
-                       {% if let Some(val)=current %}
+                       {% if let Some(val)=day %}
                        {% if let Some(capacity)=val.capacity %} value="{{ capacity }}" {% endif %}
                        {% else %}
                        value="14"
@@ -83,7 +80,7 @@
             Consumă o rezervare din limita săptămânală
             <input name="consumes_reservation" type="checkbox" class="toggle toggle-primary shrink-0"
                    autocomplete="off"
-                   {% if let Some(val)=current %}{% if val.consumes_reservation %} checked{% endif %}{% endif %}/>
+                   {% if let Some(val)=day %}{% if val.consumes_reservation %} checked{% endif %}{% endif %}/>
         </label>
 
         <p class="text-xs text-base-content/60">
@@ -93,17 +90,17 @@
 
         <div class="slot-actions">
             <button class="btn btn-primary w-full" hx-target="#confirm_deletions"
-                    hx-post="/admin/tournaments/{% if let Some(val) = current %}edit/{{ val.date }}{% else %}new{% endif %}">
-                {% if current.is_some() %}Actualizează{% else %}Creează turneul{% endif %}
+                    hx-post="/admin/tournaments/{% if is_new %}new{% else %}edit/{{ date.to_iso() }}{% endif %}">
+                {% if is_new %}Creează turneul{% else %}Actualizează{% endif %}
             </button>
         </div>
         <div id="confirm_deletions" class="confirmation empty:hidden"></div>
     </fieldset>
 </form>
 
-{% if let Some(val) = current %}
+{% if !is_new %}
 {% call danger_zone::danger_zone("Se șterg definitiv și înscrierile, meciurile și rezultatele.") %}
-<button class="btn btn-error btn-soft" hx-delete="/admin/tournaments/{{ val.date.to_iso() }}"
+<button class="btn btn-error btn-soft" hx-delete="/admin/tournaments/{{ date.to_iso() }}"
         hx-confirm="Șterge definitiv" hx-swap="none">
     <span class="material-symbols-outlined">delete</span>
     Șterge turneul
@@ -111,53 +108,4 @@
 {% endcall %}
 {% endif %}
 </main>
-<script>
-    document.addEventListener("DOMContentLoaded", function () {
-        const field = id => document.getElementById(id);
-
-        function updateHints() {
-            const date = field('date').valueAsDate;
-            field('weekday').textContent = date
-                ? ' · ' + date.toLocaleDateString('ro-RO', {weekday: 'long', timeZone: 'UTC'}) : '';
-
-            const start = field('start_hour').valueAsNumber, duration = field('duration').valueAsNumber;
-            const minute = String(field('start_minute').valueAsNumber || 0).padStart(2, '0');
-            field('end_time').textContent = start && duration
-                ? ` · până la ${(start + duration) % 24}:${minute}` : '';
-        }
-
-        field('date').form.addEventListener('input', updateHints);
-        field('start_minute').addEventListener('change', event => {
-            event.target.value = event.target.value.padStart(2, '0');
-        });
-
-        {% if current.is_none() %}
-        const description = document.querySelector('input[name="description"]');
-        const formats = description.form.elements.format;
-        let chosen = false;
-        formats.forEach(format => format.addEventListener('change', () => chosen = true));
-        description.addEventListener('input', () => {
-            if (chosen) return;
-            const text = description.value;
-            formats.value = !/dublu/i.test(text) ? 'singles' : /sor[tțţ]i/i.test(text) ? 'drawn_teams' : 'teams';
-        });
-        {% endif %}
-        const urlParams = new URLSearchParams(window.location.search);
-
-        if (urlParams.get('date')) {
-            document.querySelector('input[name="date"]').value = urlParams.get('date');
-        }
-
-        {% if let Some(thursday) = free_thursday %}
-        if (urlParams.get('thursday') === 'true') {
-            document.querySelector('input[name="date"]').value = "{{ thursday.to_iso() }}";
-            document.querySelector('input[name="description"]').value = "Turneu Joi";
-            document.querySelector('input[name="start_hour"]').value = "18";
-            document.querySelector('input[name="duration"]').value = "4";
-        }
-        {% endif %}
-
-        updateHints();
-    });
-</script>
 {% endblock content %}
