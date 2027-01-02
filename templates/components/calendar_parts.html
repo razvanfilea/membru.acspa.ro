@@ -1,0 +1,35 @@
+{# Shared by the calendar of the home page and the one of the admins #}
+
+{% macro weekdays() %}
+<div class="grid grid-cols-7 text-center">
+    {% for day_name in ["Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du"] %}
+    <span class="text-xs font-semibold text-base-content/50">{{ day_name }}</span>
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{# The number of the day and the dots of what happens in it #}
+{% macro day_header(date, is_today, events, show_guests) %}
+<span class="flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-1 w-full">
+    <span class="text-sm sm:text-base font-bold leading-none
+        {% if is_today %} underline decoration-2 underline-offset-1 sm:underline-offset-4{% endif %}">
+        {{ date.day() }}
+    </span>
+    <span class="flex gap-0.5 sm:gap-1 h-1.5 sm:h-2 sm:mt-0.5">
+        {% if events.has_holiday %}<span class="event-dot event-holiday" title="Zi liberă"></span>{% endif %}
+        {% if events.has_restriction %}<span class="event-dot event-restriction" title="Restricții"></span>{% endif %}
+        {% if events.has_tournament %}<span class="event-dot event-tournament" title="Turneu"></span>{% endif %}
+        {% if show_guests && events.guests > 0 %}<span class="event-dot event-guests" title="Invitați"></span>{% endif %}
+    </span>
+</span>
+{% endmacro %}
+
+{# The caller block holds the items that only one of the calendars has #}
+{% macro legend() %}
+<div class="flex flex-wrap gap-x-4 gap-y-1 justify-center text-xs text-base-content/85 pt-1">
+    <span class="flex items-center gap-1.5"><span class="event-dot event-holiday"></span> Zi liberă</span>
+    <span class="flex items-center gap-1.5"><span class="event-dot event-restriction"></span> Restricții</span>
+    <span class="flex items-center gap-1.5"><span class="event-dot event-tournament"></span> Turneu</span>
+    {{ caller() }}
+</div>
+{% endmacro %}

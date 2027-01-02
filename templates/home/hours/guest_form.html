@@ -1,0 +1,25 @@
+{# The content of the dialog that adds a guest or a team in the hour `slot` #}
+{% let guest_date = selected_date.to_iso() %}
+{% let guest_hour = slot.slot.hour() %}
+{% let guest_form_id = format!("home_guest_{}", guest_hour) %}
+{% if slot.slot.is_for_teams() %}
+<template id="team_form">
+    <div data-opener="team_form" class="flex flex-col gap-5">
+        {{ dialog::heading("Adaugă echipă", selected_date, slot.slot.hours()) }}
+        {% call add_team::form() %}
+        <input type="hidden" name="date" value="{{ guest_date }}">
+        <input type="hidden" name="hour" value="{{ guest_hour }}">
+        {% endcall %}
+    </div>
+</template>
+{% else %}
+<template id="guest_form_{{ guest_hour }}">
+    <div data-opener="guest_form_{{ guest_hour }}" class="flex flex-col gap-5">
+        {{ dialog::heading("Adaugă invitat", selected_date, slot.slot.hours()) }}
+        {% call add_guest::form(guest_form_id) %}
+        <input type="hidden" name="date" value="{{ guest_date }}">
+        <input type="hidden" name="hour" value="{{ guest_hour }}">
+        {% endcall %}
+    </div>
+</template>
+{% endif %}

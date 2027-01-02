@@ -1,0 +1,23 @@
+{# Why the hour `slot` is blocked, and how to open it #}
+<p class="text-error font-semibold">{% if restriction.is_empty() %}Blocat{% else %}{{ restriction }}{% endif %}</p>
+
+{% if enable_editing && let Some(trainer_id) = slot.trainer_id && (user.admin_panel_access || user.id == *trainer_id) %}
+{% let training_id = format!("cancel_training_{}", slot.slot.hour()) %}
+<button class="btn-slot btn-outline btn-error w-fit" onclick="openReservationDialog('{{ training_id }}')">
+    Anulează antrenamentul
+</button>
+<template id="{{ training_id }}">
+    {% call dialog::prompt(training_id, "Anulezi antrenamentul?", selected_date, slot.slot.hours(), "Ora va putea fi rezervată din nou.", "Înapoi") %}
+    <button class="btn btn-error btn-block" hx-swap="none" hx-disable="this"
+            hx-delete="/training?selected_date={{ selected_date.to_iso() }}&hour={{ slot.slot.hour() }}">
+        Anulează antrenamentul
+    </button>
+    {% endcall %}
+</template>
+{% else if enable_editing && user.admin_panel_access && !reservation_hours.is_day_blocked %}
+<button class="btn-slot btn-outline w-fit" hx-swap="none"
+        hx-confirm="Confirmă deblocarea" data-confirm-safe
+        hx-delete="/admin/restrictions?date={{ selected_date.to_iso() }}&hour={{ slot.slot.hour() }}">
+    Deblochează ora
+</button>
+{% endif %}

@@ -1,4 +1,3 @@
-{% let is_today = (date == current_date) %}
 {% let events = events.clone() %}
 
 {% if date.month() != view_month %}
@@ -16,18 +15,7 @@
         aria-pressed="{{ is_selected }}"
         class="calendar-day">
 {% endif %}
-    <span class="flex flex-col sm:flex-row items-center sm:items-start sm:justify-between gap-1.5 sm:gap-1 w-full">
-        <span class="text-sm sm:text-base font-bold leading-none
-            {% if is_today %} underline decoration-2 underline-offset-1 sm:underline-offset-4{% endif %}">
-            {{ date.day() }}
-        </span>
-        <span class="flex gap-0.5 sm:gap-1 h-1.5 sm:h-2 sm:mt-0.5">
-            {% if events.has_holiday %}<span class="event-dot event-holiday" title="Zi liberă"></span>{% endif %}
-            {% if events.has_restriction %}<span class="event-dot event-restriction" title="Restricții"></span>{% endif %}
-            {% if events.has_tournament %}<span class="event-dot event-tournament" title="Turneu"></span>{% endif %}
-            {% if events.guests > 0 %}<span class="event-dot event-guests" title="Invitați"></span>{% endif %}
-        </span>
-    </span>
+    {{ parts::day_header(date, date == current_date, events, true) }}
 
     <span class="h-3.5 sm:h-5 flex items-end">
         {% if events.reservations > 0 %}

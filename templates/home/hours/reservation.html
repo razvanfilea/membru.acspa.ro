@@ -1,0 +1,51 @@
+{# The name of `res` in the hour `slot`, and the prompt that cancels it #}
+{% let is_own = enable_editing && res.has_account && res.user_id == user.id %}
+{% let can_cancel = enable_editing && (user.admin_panel_access || user.id == res.user_id) %}
+<button {% if is_own %}onclick="openReservationDialog('cancel_{{ res.rowid }}')"{% else if can_cancel %}onclick="openInSlot(this, 'cancel_{{ res.rowid }}')"{% endif %}
+        class="btn-reservation
+    {{ color_mapper::map_rust_color(res.color) }}
+    {% if res.waiting %}border-2 border-warning{% endif %}
+    {% if is_own %}reservation-own font-extrabold ring-2 ring-white{% endif %}">
+
+    {{ loop.index }}. {{ res.name }}{% if is_own %} (tu){% endif %}
+
+    {% if !res.has_account %}
+    <span class="material-symbols-outlined">account_circle_off</span>
+    {% endif %}
+</button>
+
+{% if is_own %}
+{% let cancel_id = format!("cancel_{}", res.rowid) %}
+<template id="{{ cancel_id }}">
+    {% let (title, note, label) = crate::http::pages::home::reservation_hours::cancel_texts(*res.waiting, slot.slot.is_tournament()) %}
+    {% call dialog::prompt(cancel_id, title, selected_date, slot.slot.hours(), note, "Înapoi") %}
+    <button class="btn btn-error btn-block"
+            hx-delete="/reservation?date={{ selected_date }}&hour={{ slot.slot.hour() }}&user_id={{ res.user_id }}{% if res.waiting %}&in_waiting=true{% endif %}"
+            hx-target="#confirmation_{{ slot.slot.hour() }}"
+            hx-disable="this">
+        {{ label }}
+    </button>
+    {% endcall %}
+</template>
+{% else if can_cancel %}
+<template id="cancel_{{ res.rowid }}">
+    <div class="confirmation-prompt flex flex-col gap-2">
+        <div class="flex items-center gap-2">
+            <button class="btn-slot btn-error px-3 min-w-0 shrink"
+                    hx-target="closest .confirmation"
+                    hx-delete='/reservation?date={{ selected_date }}&hour={{ slot.slot.hour() }}&user_id={{ res.user_id }}
+{%- if let Some(created_for) = res.created_for %}&created_for={{ created_for|urlencode }}{% else if res.waiting %}&in_waiting=true{% endif %}'>
+                <span class="truncate">Anulează {{ res.name }}</span>
+            </button>
+            <button class="btn-slot btn-outline px-3" onclick="clearConfirmations()">Înapoi</button>
+        </div>
+        {% if res.has_account && !res.waiting %}
+        <p class="text-sm text-base-content/70">
+            Nu se va mai putea înscrie la această oră.
+        </p>
+        {% else if let Some(added_by) = res.added_by %}
+        <p class="text-sm text-base-content/70">Adăugat de {{ added_by }}</p>
+        {% endif %}
+    </div>
+</template>
+{% endif %}
