@@ -98,38 +98,15 @@ pub struct ReservationsQuery {
     show_cancelled: bool,
 }
 
-pub async fn profile_reservations(
-    auth_user: User,
-    State(state): State<AppState>,
-    Query(query): Query<ReservationsQuery>,
-) -> HttpResult {
-    #[derive(Template)]
-    #[template(path = "user/profile_content.html")]
-    struct ProfileTemplate {
-        member: UserDetails,
-        reservations: Vec<GroupedUserReservations>,
-        show_cancelled: bool,
-        current_year: i32,
-        selected_year: i32,
-    }
-
-    let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
-    let current_year = local_date().year();
-
-    ProfileTemplate {
-        reservations: GroupedUserReservations::fetch_past(
-            &state.read_pool,
-            user.id,
-            query.show_cancelled,
-            current_year,
-        )
-        .await?,
-        member: user,
-        show_cancelled: query.show_cancelled,
-        current_year,
-        selected_year: current_year,
-    }
-    .try_into_response()
+#[derive(Template)]
+#[template(path = "components/reservations_with_year_selector.html")]
+pub struct ReservationsTemplate {
+    pub member: UserDetails,
+    pub reservations: Vec<GroupedUserReservations>,
+    pub current_year: i32,
+    pub selected_year: i32,
+    pub show_cancelled: bool,
+    pub admin_reservations_view: bool,
 }
 
 pub async fn profile_reservations_year(
@@ -138,17 +115,6 @@ pub async fn profile_reservations_year(
     Path(year): Path<i32>,
     Query(query): Query<ReservationsQuery>,
 ) -> HttpResult {
-    #[derive(Template)]
-    #[template(path = "components/reservations_with_year_selector.html")]
-    struct ReservationsTemplate {
-        member: UserDetails,
-        reservations: Vec<GroupedUserReservations>,
-        current_year: i32,
-        selected_year: i32,
-        show_cancelled: bool,
-        admin_reservations_view: bool,
-    }
-
     let user = UserDetails::fetch(&state.read_pool, auth_user.id).await?;
     let current_year = local_date().year();
 

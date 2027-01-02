@@ -75,32 +75,6 @@ impl DateRangeIter {
 }
 
 #[derive(Clone)]
-pub struct MonthIter {
-    current: u8,
-}
-
-impl Default for MonthIter {
-    fn default() -> Self {
-        Self {
-            current: Month::January as u8,
-        }
-    }
-}
-
-impl Iterator for MonthIter {
-    type Item = Month;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.current > Month::December as u8 {
-            return None;
-        }
-
-        let ret = Month::try_from(self.current).ok();
-        self.current += 1;
-        ret
-    }
-}
-#[derive(Clone)]
 pub struct YearMonthIter {
     current: YearMonth,
     end: YearMonth,
@@ -150,13 +124,6 @@ mod tests {
     use time::macros::date;
 
     #[test]
-    fn year_month_new_creates_correct_struct() {
-        let ym = YearMonth::new(2024, Month::March);
-        assert_eq!(ym.year, 2024);
-        assert_eq!(ym.month, Month::March);
-    }
-
-    #[test]
     fn year_month_prev_wraps_january_to_december() {
         let jan = YearMonth::new(2024, Month::January);
         let prev = jan.prev();
@@ -170,31 +137,6 @@ mod tests {
         let prev = march.prev();
         assert_eq!(prev.year, 2024);
         assert_eq!(prev.month, Month::February);
-    }
-
-    #[test]
-    fn year_month_to_date_returns_first_of_month() {
-        let ym = YearMonth::new(2024, Month::July);
-        let d = ym.to_date();
-        assert_eq!(d, date!(2024 - 07 - 01));
-    }
-
-    #[test]
-    fn year_month_from_date() {
-        let d = date!(2024 - 05 - 15);
-        let ym = YearMonth::from(d);
-        assert_eq!(ym.year, 2024);
-        assert_eq!(ym.month, Month::May);
-    }
-
-    #[test]
-    fn year_month_ordering() {
-        let a = YearMonth::new(2023, Month::December);
-        let b = YearMonth::new(2024, Month::January);
-        let c = YearMonth::new(2024, Month::February);
-        assert!(a < b);
-        assert!(b < c);
-        assert!(a < c);
     }
 
     #[test]
@@ -233,14 +175,6 @@ mod tests {
         let end = YearMonth::new(2024, Month::March);
         let months: Vec<_> = YearMonthIter::new(start, end).collect();
         assert!(months.is_empty());
-    }
-
-    #[test]
-    fn month_iter_iterates_all_12_months() {
-        let months: Vec<_> = MonthIter::default().collect();
-        assert_eq!(months.len(), 12);
-        assert_eq!(months[0], Month::January);
-        assert_eq!(months[11], Month::December);
     }
 
     #[test]

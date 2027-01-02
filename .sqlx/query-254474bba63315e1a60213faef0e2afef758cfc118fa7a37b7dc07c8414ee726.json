@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "select count(*) filter (where not as_guest) as member, count(*) filter (where as_guest) as guest\n            from reservations\n            where location = $1 and date = $2 and hour = $3 and cancelled = false and in_waiting = false",
+  "describe": {
+    "columns": [
+      {
+        "name": "member",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "guest",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "254474bba63315e1a60213faef0e2afef758cfc118fa7a37b7dc07c8414ee726"
+}

@@ -156,9 +156,9 @@
                     </div>
 
                     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2" id="month_grid">
-                        {% for month in MonthIter::default() %}
-                        {% let month_name = date_formats::month_as_str(month) %}
-                        {% let m = format!("{}", month.clone() as u8) %}
+                        {% for date in YearMonthIter::for_year(*current_year) %}
+                        {% let month_name = date_formats::month_as_str(&date.month) %}
+                        {% let m = u8::from(date.month.clone()) %}
                         <button type="button"
                                 id="m-btn-{{ m }}"
                                 class="month-btn flex flex-col items-center justify-center py-3 rounded-lg bg-base-200 hover:bg-primary/10 transition-all"

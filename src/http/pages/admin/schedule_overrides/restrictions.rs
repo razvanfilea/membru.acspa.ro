@@ -5,7 +5,6 @@ use crate::http::pages::admin::schedule_overrides::{
     DeletingRequest, delete_reservations, ensure_not_past,
 };
 use crate::model::day_structure::DayStructure;
-use crate::model::restriction::Restriction;
 use crate::utils::date_formats::IsoDate;
 use axum::Router;
 use axum::extract::{Query, State};
@@ -13,7 +12,7 @@ use axum::response::{Html, IntoResponse};
 use axum::routing::{delete, put};
 use axum_extra::extract::Form as AxumExtraForm;
 use serde::Deserialize;
-use sqlx::{Error, SqlitePool, query, query_as, query_scalar};
+use sqlx::{query, query_scalar};
 use time::Date;
 use tracing::info;
 
@@ -21,19 +20,6 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", put(create_restriction))
         .route("/", delete(delete_restriction))
-}
-
-pub(super) async fn get_restrictions_for_day(
-    pool: &SqlitePool,
-    date: Date,
-) -> Result<Vec<Restriction>, Error> {
-    query_as!(
-        Restriction,
-        "select hour, message, trainer_id from restrictions where date = $1 order by hour",
-        date
-    )
-    .fetch_all(pool)
-    .await
 }
 
 #[derive(Deserialize)]

@@ -15,19 +15,19 @@
         <label class="floating-label">
             <span>Nume</span>
             <input name="name" type="text" placeholder="Nume" {% if member_id.is_none() %}minlength="4"{% endif %} required autocomplete="off"
-                   value="{{ values.name }}" class="input input-lg w-full"/>
+                   value="{{ member.name }}" class="input input-lg w-full"/>
         </label>
 
         <label class="floating-label">
             <span>Poreclă</span>
             <input name="nickname" type="text" placeholder="Poreclă" autocomplete="off"
-                   value="{{ values.nickname }}" class="input input-lg w-full"/>
+                   value="{{ member.nickname.as_deref().unwrap_or_default() }}" class="input input-lg w-full"/>
         </label>
 
         <label class="floating-label">
             <span>Zi de naștere</span>
             <input name="birthday" type="date" autocomplete="off" required max="{{ current_date }}"
-                   value="{{ values.birthday }}" class="input input-lg w-full"/>
+                   value="{% if member_id.is_some() %}{{ member.birthday.to_iso() }}{% endif %}" class="input input-lg w-full"/>
         </label>
 
         <h3 class="fieldset-legend text-base mt-2">Contact</h3>
@@ -35,19 +35,19 @@
         <label class="floating-label">
             <span>Email</span>
             <input name="email" type="email" placeholder="Email" required autocomplete="off"
-                   value="{{ values.email }}" class="input input-lg w-full"/>
+                   value="{{ member.email }}" class="input input-lg w-full"/>
         </label>
 
         <label class="floating-label">
             <span>Număr de telefon</span>
             <input name="phone_number" type="tel" placeholder="Număr de telefon" autocomplete="off"
-                   value="{{ values.phone_number }}" class="input input-lg w-full"/>
+                   value="{{ member.phone_number.as_deref().unwrap_or_default() }}" class="input input-lg w-full"/>
         </label>
 
         <label class="floating-label">
             <span>Contact de urgență (telefon)</span>
             <input name="emergency_contact_phone_number" type="tel" placeholder="Contact de urgență (telefon)"
-                   autocomplete="off" value="{{ values.emergency_contact_phone_number }}"
+                   autocomplete="off" value="{{ member.emergency_contact_phone_number.as_deref().unwrap_or_default() }}"
                    class="input input-lg w-full"/>
         </label>
 
@@ -57,7 +57,7 @@
             <span>Rol</span>
             <select name="role" class="select select-lg w-full" autocomplete="off">
                 {% for role in roles %}
-                <option {% if role == values.role.as_str() %}selected{% endif %}>{{ role }}</option>
+                <option {% if role == member.role.as_str() %}selected{% endif %}>{{ role }}</option>
                 {% endfor %}
             </select>
         </label>
@@ -65,27 +65,27 @@
         <label class="floating-label">
             <span>Membru din</span>
             <input name="member_since" type="date" autocomplete="off" required max="{{ current_date }}"
-                   value="{{ values.member_since }}" class="input input-lg w-full"/>
+                   value="{{ member.member_since.to_iso() }}" class="input input-lg w-full"/>
         </label>
 
         <label class="floating-label">
             <span>A primit cadou pe</span>
             <input name="received_gift" type="date" autocomplete="off" max="{{ current_date }}"
-                   value="{{ values.received_gift }}" class="input input-lg w-full"/>
+                   value="{% if let Some(date) = member.received_gift %}{{ date.to_iso() }}{% endif %}" class="input input-lg w-full"/>
         </label>
 
         <div class="flex flex-col gap-1.5">
             <label class="floating-label">
                 <span>MP manual</span>
                 <input name="manual_mp" type="number" inputmode="decimal" step="0.01" min="0" max="100" placeholder="MP manual"
-                       autocomplete="off" aria-describedby="manual_mp_hint" value="{{ values.manual_mp }}" class="input input-lg w-full"/>
+                       autocomplete="off" aria-describedby="manual_mp_hint" value="{% if let Some(mp) = member.manual_mp %}{{ mp }}{% endif %}" class="input input-lg w-full"/>
             </label>
             <p id="manual_mp_hint" class="px-1 text-sm text-base-content/60">Folosit doar dacă membrul nu este găsit în clasamentul de pe amatur.ro.</p>
         </div>
 
         <label class="label">
             <input name="has_key" type="checkbox" class="toggle toggle-primary" autocomplete="off"
-                   {% if values.has_key %}checked{% endif %}/>
+                   {% if member.has_key %}checked{% endif %}/>
             Are cheie de la sală
         </label>
 

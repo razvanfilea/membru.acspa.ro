@@ -1,0 +1,28 @@
+{
+  "db_name": "SQLite",
+  "query": "select count(*) filter (where not r.as_guest) as member, count(*) filter (where r.as_guest) as guest\n             from reservations r\n             left join alternative_days d on r.date = d.date\n             where r.user_id = $1 and r.cancelled = false\n             and (d.consumes_reservation is null or d.consumes_reservation = true\n                or (d.type = 'turneu' and r.hour != d.slots_start_hour))\n             and strftime('%Y%W', r.date) = strftime('%Y%W', $2)",
+  "describe": {
+    "columns": [
+      {
+        "name": "member",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "guest",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "797cf24b40b966062d64f965ef78aa9b273a301dc92d0442add789963e45fe11"
+}

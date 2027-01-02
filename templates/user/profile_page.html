@@ -119,7 +119,8 @@
     {% endif %}
 
     {% let selected_year = current_year.clone() %}
-    {% include "profile_content.html" %}
+    {% let admin_reservations_view = false %}
+    {% include "components/reservations_with_year_selector.html" %}
 </main>
 
 {% include "home/reservation_dialog.html" %}

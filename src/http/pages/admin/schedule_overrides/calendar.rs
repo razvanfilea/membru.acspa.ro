@@ -1,7 +1,6 @@
 use crate::http::AppState;
 use crate::http::error::{HttpResult, OrBail};
 use crate::http::pages::admin::CalendarUrl;
-use crate::http::pages::admin::schedule_overrides::restrictions::get_restrictions_for_day;
 use crate::http::pages::home::socket::HoursTemplate;
 use crate::http::response::hx_notify;
 use crate::http::template_into_response::TemplateIntoResponse;
@@ -71,7 +70,7 @@ impl DayDetails {
         Ok(Self {
             date,
             is_past,
-            restrictions: get_restrictions_for_day(&state.read_pool, date).await?,
+            restrictions: Restriction::fetch_for_day(&state.read_pool, date).await?,
             day_structure: DayStructure::fetch_or_default(&state.read_pool, date, &state.location)
                 .await?,
             hours: HoursTemplate::create_response(state, date, user, !is_past)

@@ -4,7 +4,7 @@ use crate::model::restriction::Restriction;
 use crate::model::user::User;
 use crate::utils::CssColor;
 use itertools::{Either, Itertools};
-use sqlx::{query, query_as};
+use sqlx::query;
 use time::Date;
 
 pub struct Reservation {
@@ -110,15 +110,8 @@ impl ReservationHours {
         let day_structure =
             DayStructure::fetch_or_default(&state.read_pool, date, &state.location).await?;
         let mut tx = state.read_pool.begin().await?;
-        let restrictions = query_as!(
-            Restriction,
-            "select hour, message, trainer_id from restrictions where date = $1 order by hour",
-            date
-        )
-        .fetch_all(tx.as_mut())
-        .await?;
+        let restrictions = Restriction::fetch_for_day(tx.as_mut(), date).await?;
 
-        // Ordered by hour, so a whole day (null hour) restriction comes first
         if let Some(restriction) = restrictions.first().filter(|r| r.hour.is_none()) {
             return Ok(Self {
                 hours: day_structure

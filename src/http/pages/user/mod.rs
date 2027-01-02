@@ -7,12 +7,11 @@ use axum::routing::{get, post};
 
 mod change_password;
 pub mod login;
-mod profile;
+pub mod profile;
 
 pub fn user_router() -> Router<AppState> {
     Router::new()
         .route("/profile", get(profile::profile_page))
-        .route("/profile/reservations", post(profile::profile_reservations))
         .route(
             "/profile/reservations/{year}",
             get(profile::profile_reservations_year),

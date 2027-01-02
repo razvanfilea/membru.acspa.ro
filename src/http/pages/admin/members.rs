@@ -11,6 +11,7 @@ use crate::http::pages::admin::members::payments::{add_payment, delete_payment};
 use crate::http::pages::admin::members::payments_summary::{
     StatusGridTemplate, payments_csv_export, payments_status_partial,
 };
+use crate::http::pages::user::profile::ReservationsTemplate;
 use crate::http::response::{hx_notify_with, hx_redirect, hx_refresh};
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::member_payments::MemberPayments;
@@ -21,7 +22,7 @@ use crate::model::user_reservation::GroupedUserReservations;
 use crate::mp::{Mp, MpRanking};
 use crate::reservation::remove_upcoming_reservations;
 use crate::utils::date_formats::DateFormatExt;
-use crate::utils::dates::{MonthIter, YearMonth};
+use crate::utils::dates::{YearMonth, YearMonthIter};
 use crate::utils::{date_formats, local_date, local_time, non_empty};
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -85,23 +86,13 @@ async fn members_page(State(state): State<AppState>, user: User) -> HttpResult {
     .try_into_response()
 }
 
+/// The numbers are used by the query
 #[derive(Clone, Copy, Deserialize)]
 enum MembersSortOrder {
-    Alphabetical,
-    Birthday,
-    Gift,
-    ClosestBirthday,
-}
-
-impl MembersSortOrder {
-    fn to_sql_index(self) -> u8 {
-        match self {
-            MembersSortOrder::Alphabetical => 0,
-            MembersSortOrder::Birthday => 1,
-            MembersSortOrder::Gift => 2,
-            MembersSortOrder::ClosestBirthday => 3,
-        }
-    }
+    Alphabetical = 0,
+    Birthday = 1,
+    Gift = 2,
+    ClosestBirthday = 3,
 }
 
 #[derive(Deserialize)]
@@ -121,7 +112,7 @@ async fn search_members(
     }
 
     let query = format!("%{}%", search_query.search);
-    let sort_order = search_query.sort.to_sql_index();
+    let sort_order = search_query.sort as u8;
 
     let members = query_as!(
         UserDetails,
@@ -151,43 +142,8 @@ struct MemberFormTemplate {
     current_date: String,
     roles: Vec<String>,
     member_id: Option<i64>,
-    values: MemberFormValues,
-}
-
-#[derive(Default)]
-struct MemberFormValues {
-    email: String,
-    name: String,
-    nickname: String,
-    phone_number: String,
-    emergency_contact_phone_number: String,
-    role: String,
-    birthday: String,
-    member_since: String,
-    received_gift: String,
-    manual_mp: String,
-    has_key: bool,
-}
-
-impl From<UserDetails> for MemberFormValues {
-    fn from(user: UserDetails) -> Self {
-        Self {
-            email: user.email,
-            name: user.name,
-            nickname: user.nickname.unwrap_or_default(),
-            phone_number: user.phone_number.unwrap_or_default(),
-            emergency_contact_phone_number: user.emergency_contact_phone_number.unwrap_or_default(),
-            role: user.role,
-            birthday: user.birthday.to_iso(),
-            member_since: user.member_since.to_iso(),
-            received_gift: user
-                .received_gift
-                .map(|date| date.to_iso())
-                .unwrap_or_default(),
-            manual_mp: user.manual_mp.map(|mp| mp.to_string()).unwrap_or_default(),
-            has_key: user.has_key,
-        }
-    }
+    /// Has only the defaults when creating one
+    member: UserDetails,
 }
 
 #[derive(Deserialize)]
@@ -330,17 +286,17 @@ impl MemberForm {
 }
 
 async fn new_member_page(State(state): State<AppState>, user: User) -> HttpResult {
-    let current_date = local_date().to_iso();
+    let current_date = local_date();
 
     MemberFormTemplate {
         user,
+        current_date: current_date.to_iso(),
         roles: UserRole::fetch_all_names(&state.read_pool).await?,
         member_id: None,
-        values: MemberFormValues {
-            member_since: current_date.clone(),
+        member: UserDetails {
+            member_since: current_date,
             ..Default::default()
         },
-        current_date,
     }
     .try_into_response()
 }
@@ -441,9 +397,7 @@ async fn edit_member_page(
         current_date: local_date().to_iso(),
         roles: UserRole::fetch_all_names(&state.read_pool).await?,
         member_id: Some(member_id),
-        values: UserDetails::fetch(&state.read_pool, member_id)
-            .await?
-            .into(),
+        member: UserDetails::fetch(&state.read_pool, member_id).await?,
     }
     .try_into_response()
 }
@@ -589,17 +543,6 @@ async fn member_reservations_year(
     State(state): State<AppState>,
     Path((member_id, year)): Path<(i64, i32)>,
 ) -> HttpResult {
-    #[derive(Template)]
-    #[template(path = "components/reservations_with_year_selector.html")]
-    struct ReservationsTemplate {
-        member: UserDetails,
-        reservations: Vec<GroupedUserReservations>,
-        current_year: i32,
-        selected_year: i32,
-        show_cancelled: bool,
-        admin_reservations_view: bool,
-    }
-
     let member = UserDetails::fetch(&state.read_pool, member_id).await?;
     let current_year = local_date().year();
 

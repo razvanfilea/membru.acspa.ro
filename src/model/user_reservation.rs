@@ -199,28 +199,17 @@ impl ReservationsCount {
         date: Date,
         hour: u8,
     ) -> sqlx::Result<Self> {
-        let counts = query!(
-            "select as_guest, count(*) as 'count!: i64' from reservations
-            where location = $1 and date = $2 and hour = $3 and cancelled = false and in_waiting = false
-            group by as_guest",
+        query_as!(
+            Self,
+            "select count(*) filter (where not as_guest) as member, count(*) filter (where as_guest) as guest
+            from reservations
+            where location = $1 and date = $2 and hour = $3 and cancelled = false and in_waiting = false",
             location.id,
             date,
             hour
         )
-        .fetch_all(executor)
-        .await?;
-
-        let mut result = Self::default();
-
-        for row in counts {
-            if row.as_guest {
-                result.guest = row.count;
-            } else {
-                result.member = row.count;
-            }
-        }
-
-        Ok(result)
+        .fetch_one(executor)
+        .await
     }
 
     pub async fn fetch_user_week(
@@ -228,31 +217,20 @@ impl ReservationsCount {
         user: &User,
         date: Date,
     ) -> sqlx::Result<Self> {
-        let counts = query!(
-            "select r.as_guest, count(*) as 'count! :i64' from reservations r
+        query_as!(
+            Self,
+            "select count(*) filter (where not r.as_guest) as member, count(*) filter (where r.as_guest) as guest
+             from reservations r
              left join alternative_days d on r.date = d.date
              where r.user_id = $1 and r.cancelled = false
              and (d.consumes_reservation is null or d.consumes_reservation = true
                 or (d.type = 'turneu' and r.hour != d.slots_start_hour))
-             and strftime('%Y%W', r.date) = strftime('%Y%W', $2)
-             group by r.as_guest",
+             and strftime('%Y%W', r.date) = strftime('%Y%W', $2)",
             user.id,
             date
         )
-        .fetch_all(executor)
-        .await?;
-
-        let mut result = Self::default();
-
-        for row in counts {
-            if row.as_guest {
-                result.guest = row.count;
-            } else {
-                result.member = row.count;
-            }
-        }
-
-        Ok(result)
+        .fetch_one(executor)
+        .await
     }
 }
 

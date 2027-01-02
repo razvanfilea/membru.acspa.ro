@@ -5,8 +5,8 @@
         <select id="{{ prefix }}_month_select" class="select join-item w-3/5"
                 autocomplete="off"
                 onchange="updateHiddenDate('{{ prefix }}')">
-            {% for month in MonthIter::default() %}
-            <option value='{{ format!("{:02}", month as u8) }}'>{{ date_formats::month_as_str(month) }}</option>
+            {% for date in YearMonthIter::for_year(*current_year) %}
+            <option value='{{ format!("{:02}", u8::from(date.month.clone())) }}'>{{ date_formats::month_as_str(&date.month) }}</option>
             {% endfor %}
         </select>
 
