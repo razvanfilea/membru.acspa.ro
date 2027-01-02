@@ -5,7 +5,7 @@ use crate::http::response::hx_redirect;
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::alternative_day::TournamentDay;
 use crate::model::user::User;
-use crate::mp::{Directory, Mp, MpRanking};
+use crate::mp::{Directory, Mp};
 use crate::tournament::{
     Draw, MatchResult, NewDraw, NewPlayer, Team, Tournament, add_player, check_teams,
     clear_bracket, clear_bracket_b, create_draw, delete_draw, fetch_registrations,
@@ -166,11 +166,7 @@ async fn draw_page(
         Some(t) => (
             t.players
                 .into_iter()
-                .map(|player| NewPlayer {
-                    name: player.name,
-                    user_id: player.user_id,
-                    partner_id: None,
-                })
+                .map(|player| NewPlayer::new(player.name, player.user_id))
                 .collect(),
             t.draw,
         ),
@@ -187,37 +183,30 @@ async fn draw_page(
             };
             let players = registrations
                 .into_iter()
-                .map(|registration| NewPlayer {
-                    name: registration.name,
-                    user_id: registration.user_id,
-                    partner_id: None,
-                })
+                .map(|registration| NewPlayer::new(registration.name, registration.user_id))
                 .collect();
             (players, draw)
         }
     };
 
-    let (has_ranking, mut players, mut teams) = if day.is_doubles() {
-        let directory = Directory::fetch(tx.as_mut()).await?;
+    let directory = Directory::fetch(tx.as_mut()).await?;
+    let (mut players, mut teams): (Vec<PlayerRow>, Vec<TeamRow>) = if day.is_doubles() {
         let teams = players
             .iter()
             .map(|player| team_of(&directory, player, day.has_drawn_teams()))
             .map(|team| TeamRow::new(&directory, team))
             .collect();
-        (directory.has_ranking(), Vec::new(), teams)
+        (Vec::new(), teams)
     } else {
-        let ranking = MpRanking::fetch(tx.as_mut()).await?;
-        let found = ranking.find_all(tx.as_mut(), &players).await?;
-        let rows: Vec<PlayerRow> = players
+        let rows = players
             .into_iter()
-            .zip(found)
-            .map(|(player, mp)| PlayerRow {
+            .map(|player| PlayerRow {
+                found: RowMp::new(directory.player_mp(&player)),
                 name: player.name,
                 user_id: player.user_id,
-                found: RowMp::new(mp),
             })
             .collect();
-        (!ranking.is_empty(), rows, Vec::new())
+        (rows, Vec::new())
     };
     if !exists {
         let order = |a: Option<f64>, b: Option<f64>| {
@@ -251,7 +240,7 @@ async fn draw_page(
         third_place: draw.third_place,
         exists,
         results,
-        has_ranking,
+        has_ranking: directory.has_ranking(),
         players,
         teams,
     }
@@ -281,11 +270,7 @@ fn parse_players(names: &str, user_ids: &str) -> Vec<NewPlayer> {
     names
         .lines()
         .zip(user_ids.lines().chain(std::iter::repeat("")))
-        .map(|(name, user_id)| NewPlayer {
-            name: clean_name(name),
-            user_id: user_id.trim().parse().ok(),
-            partner_id: None,
-        })
+        .map(|(name, user_id)| NewPlayer::new(clean_name(name), user_id.trim().parse().ok()))
         .filter(|player| !player.name.is_empty())
         .collect()
 }
@@ -334,10 +319,12 @@ async fn find_mp(
     Form(form): Form<MpForm>,
 ) -> HttpResult<Json<Vec<RowMp>>> {
     let mut conn = state.read_pool.acquire().await?;
-    let players = parse_players(&form.players, &form.user_ids);
-    let ranking = MpRanking::fetch(&mut *conn).await?;
-    let found = ranking.find_all(&mut conn, &players).await?;
-    Ok(Json(found.into_iter().map(RowMp::new).collect()))
+    let directory = Directory::fetch(&mut conn).await?;
+    let found = parse_players(&form.players, &form.user_ids)
+        .iter()
+        .map(|player| RowMp::new(directory.player_mp(player)))
+        .collect();
+    Ok(Json(found))
 }
 
 #[derive(Deserialize)]
@@ -541,11 +528,7 @@ async fn save_player(
             .into_iter()
             .find(|registration| registration.name == name)
             .and_then(|registration| registration.user_id);
-        NewPlayer {
-            name,
-            user_id,
-            partner_id: None,
-        }
+        NewPlayer::new(name, user_id)
     };
     add_player(&mut tx, date, form.group_no, player).await?;
     tx.commit().await?;
@@ -638,11 +621,7 @@ mod tests {
         let twice = parse_teams("\tPop\tRus\n\tIon Pop\tRus D");
         assert!(team_players(&directory, &twice).is_err());
 
-        let sign_up = |name: &str, user_id| NewPlayer {
-            name: name.to_string(),
-            user_id,
-            partner_id: None,
-        };
+        let sign_up = |name: &str, user_id| NewPlayer::new(name.to_string(), user_id);
         let team = |player| team_of(&directory, &player, false);
         assert_eq!(
             team(sign_up("Porecla", Some(10))),

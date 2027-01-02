@@ -3,7 +3,7 @@ use crate::http::error::{HttpResult, OrBail};
 use crate::http::template_into_response::TemplateIntoResponse;
 use crate::model::alternative_day::TournamentDay;
 use crate::model::user::User;
-use crate::tournament::{Match, Registration, Standing, Tournament, fetch_registrations};
+use crate::tournament::{Match, Registration, Standing, Team, Tournament, fetch_registrations};
 use crate::utils::date_formats::{DateFormatExt, IsoDate};
 use crate::utils::local_date;
 use askama::Template;
@@ -22,8 +22,7 @@ pub fn router() -> Router<AppState> {
         .route("/tournaments/{date}/ws", get(handle_ws))
 }
 
-/// Teams are signed up as "TEAM - Player @ Player", with the separators in any order, or only as
-/// "Player @ Player"
+/// The players of a team with a name are shown as its detail
 struct Name {
     main: String,
     detail: Option<String>,
@@ -31,29 +30,18 @@ struct Name {
 
 impl Name {
     fn new(full: &str) -> Self {
-        const SEPARATORS: [&str; 2] = [" @ ", " - "];
-
-        let first = SEPARATORS
-            .iter()
-            .filter_map(|separator| full.split_once(separator))
-            .min_by_key(|(team, _)| team.len());
-        if let Some((team, players)) = first
-            && SEPARATORS
-                .iter()
-                .any(|separator| players.contains(separator))
-        {
-            return Self {
-                main: team.trim().to_string(),
-                detail: Some(
-                    players
-                        .replace(SEPARATORS[0], " · ")
-                        .replace(SEPARATORS[1], " · "),
-                ),
-            };
-        }
-        Self {
-            main: full.replace(SEPARATORS[0], " / "),
-            detail: None,
+        match Team::parse(full) {
+            Some(Team {
+                name,
+                players: [a, b],
+            }) if !name.is_empty() => Self {
+                main: name,
+                detail: Some(format!("{a} · {b}")),
+            },
+            _ => Self {
+                main: full.replace(" @ ", " / "),
+                detail: None,
+            },
         }
     }
 }

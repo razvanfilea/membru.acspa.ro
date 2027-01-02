@@ -50,13 +50,10 @@
 </li>
 {% endmacro %}
 
-{# The script writes the team from the data #}
-{% macro team_row(name, players) %}
-<li class="player-row" data-name="{{ name }}">
+{# Filled by the script #}
+{% macro team_row() %}
+<li class="player-row">
     {{ handle() }}
-    {% for player in players.iter() %}
-    <data hidden value="{{ player.name }}" data-mp="{% if let Some(mp) = player.mp %}{{ mp }}{% endif %}" {% if player.is_known %}data-known{% endif %}></data>
-    {% endfor %}
     <button type="button" class="team-open grow min-w-0 flex items-center gap-3 p-2 text-left cursor-pointer">
         <span class="grow min-w-0">
             <span class="team-name block font-semibold wrap-break-word empty:hidden"></span>
@@ -118,11 +115,8 @@
                     {% for player in players %}
                     {{ player_row(player.name, player.user_id, player.found.mp, player.found.label) }}
                     {% endfor %}
-                    {% for team in teams %}
-                    {{ team_row(team.name, team.players) }}
-                    {% endfor %}
                 </ol>
-                <template id="player_row">{% if day.is_doubles() %}{{ team_row("", Vec::<TeamPlayer>::new()) }}{% else %}{{ player_row("", None::<i64>, None::<f64>, "") }}{% endif %}</template>
+                <template id="player_row">{% if day.is_doubles() %}{{ team_row() }}{% else %}{{ player_row("", None::<i64>, None::<f64>, "") }}{% endif %}</template>
                 {% if day.has_drawn_teams() %}
                 <div id="pairing" class="rounded-xl bg-base-100 p-3 flex flex-col gap-2" hidden>
                     <p class="font-semibold">Trage echipele la sorți (<span id="alone_count"></span> jucători)</p>
@@ -514,12 +508,7 @@
                 openTeam(incomplete);
             }, true);
 
-            for (const row of rows()) {
-                const players = [...row.querySelectorAll('data')]
-                    .filter(player => player.value)
-                    .map(({ value, dataset }) => ({ name: value, mp: dataset.mp ? Number(dataset.mp) : null, is_known: 'known' in dataset }));
-                setTeam(row, { name: row.dataset.name, players });
-            }
+            list.append(...{{ teams|json|safe }}.map(createRow));
         }
         update();
     })();

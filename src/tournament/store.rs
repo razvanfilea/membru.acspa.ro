@@ -38,27 +38,36 @@ pub async fn create_draw(
 
     let mut groups: Vec<Vec<i64>> = vec![Vec::new(); new.groups];
     for (index, player) in new.players.iter().enumerate() {
-        let seed = index as i64;
         let group = snake_group(index, new.groups);
-        let group_no = group as i64;
-        let id = query!(
-            "insert into tournament_players (date, user_id, partner_id, name, seed, group_no) values ($1, $2, $3, $4, $5, $6)",
-            date,
-            player.user_id,
-            player.partner_id,
-            player.name,
-            seed,
-            group_no
-        )
-        .execute(&mut *tx)
-        .await?
-        .last_insert_rowid();
+        let id = insert_player(tx, date, index as i64, group as i64, player).await?;
         groups[group].push(id);
     }
     for (group_no, group) in (0..).zip(groups) {
         insert_group_matches(tx, date, group_no, &group).await?;
     }
     Ok(())
+}
+
+/// Returns the id of the player
+async fn insert_player(
+    tx: &mut SqliteConnection,
+    date: Date,
+    seed: i64,
+    group_no: i64,
+    player: &NewPlayer,
+) -> sqlx::Result<i64> {
+    let inserted = query!(
+        "insert into tournament_players (date, user_id, partner_id, name, seed, group_no) values ($1, $2, $3, $4, $5, $6)",
+        date,
+        player.user_id,
+        player.partner_id,
+        player.name,
+        seed,
+        group_no
+    )
+    .execute(tx)
+    .await?;
+    Ok(inserted.last_insert_rowid())
 }
 
 async fn insert_group_matches(
@@ -70,16 +79,12 @@ async fn insert_group_matches(
     for (round, pairs) in (0..).zip(round_robin(players.len())) {
         for (position, (a, b)) in (0..).zip(pairs) {
             let m = Match {
-                id: 0,
                 group_no: Some(group_no),
                 round,
                 position,
                 player_a: Some(players[a]),
                 player_b: Some(players[b]),
-                score_a: None,
-                score_b: None,
-                walkover: false,
-                bracket_b: false,
+                ..Default::default()
             };
             insert_match(tx, date, &m).await?;
         }
@@ -288,18 +293,7 @@ pub async fn add_player(
     }
 
     let seed = tournament.players.len() as i64;
-    let id = query!(
-        "insert into tournament_players (date, user_id, partner_id, name, seed, group_no) values ($1, $2, $3, $4, $5, $6)",
-        date,
-        player.user_id,
-        player.partner_id,
-        player.name,
-        seed,
-        group_no
-    )
-    .execute(&mut *tx)
-    .await?
-    .last_insert_rowid();
+    let id = insert_player(tx, date, seed, group_no, &player).await?;
 
     // One in each of the next rounds, so the matches aren't all in a row
     let unplayed = tournament
@@ -308,16 +302,12 @@ pub async fn add_player(
     let first_round = unplayed.map(|m| m.round).min().unwrap_or(0);
     for (round, opponent) in (first_round..).zip(&opponents) {
         let m = Match {
-            id: 0,
             group_no: Some(group_no),
             round,
             position: seed,
             player_a: Some(*opponent),
             player_b: Some(id),
-            score_a: None,
-            score_b: None,
-            walkover: false,
-            bracket_b: false,
+            ..Default::default()
         };
         insert_match(tx, date, &m).await?;
     }

@@ -82,16 +82,10 @@ pub fn place_in_bracket(entrants: &[Entrant]) -> Vec<Option<Entrant>> {
 pub fn build_bracket(slots: &[Option<i64>], third_place: bool, bracket_b: bool) -> Vec<Match> {
     let rounds = i64::from(slots.len().ilog2());
     let empty = |round, position| Match {
-        id: 0,
-        group_no: None,
         round,
         position,
-        player_a: None,
-        player_b: None,
-        score_a: None,
-        score_b: None,
-        walkover: false,
         bracket_b,
+        ..Default::default()
     };
 
     let mut matches: Vec<Match> = (0..rounds)

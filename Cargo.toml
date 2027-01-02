@@ -10,7 +10,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
 # Axum
 axum = { version = "0.8", features = ["ws"] }
 tower-http = { version = "0.7", features = ["trace", "timeout", "fs", "catch-panic"] }
-askama = { version = "0.16" }
+askama = { version = "0.16", features = ["serde_json"] }
 axum-login = "0.19"
 axum-extra = { version = "0.12", default-features = false, features = ["form"] }
 

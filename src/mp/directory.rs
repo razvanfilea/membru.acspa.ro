@@ -1,5 +1,5 @@
 use super::{HOME_COUNTY, Mp, MpRanking, name_words};
-use crate::tournament::Team;
+use crate::tournament::{NewPlayer, Team};
 use itertools::Itertools;
 use sqlx::{SqliteConnection, query};
 
@@ -76,9 +76,23 @@ impl Directory {
         !self.ranking.is_empty()
     }
 
+    fn member(&self, id: i64) -> Option<&Member> {
+        self.members.iter().find(|member| member.id == id)
+    }
+
     pub fn member_name(&self, id: i64) -> Option<&str> {
-        let member = self.members.iter().find(|member| member.id == id)?;
-        Some(&member.name)
+        Some(&self.member(id)?.name)
+    }
+
+    /// Members are searched first by their full name, because the tournament may have their nickname
+    pub fn player_mp(&self, player: &NewPlayer) -> Option<Mp> {
+        match player.user_id.and_then(|id| self.member(id)) {
+            Some(member) => {
+                self.ranking
+                    .find_mp(&member.name, Some(&player.name), member.manual_mp)
+            }
+            None => self.ranking.find_mp(&player.name, None, None),
+        }
     }
 
     /// Members come first. Nothing is found when it isn't clear who it is, unless it is the full
@@ -246,6 +260,20 @@ mod tests {
         for name in ["Popa", "Matei", "Rosu", "M", "", "Necunoscut"] {
             assert_eq!(find(name), None, "{name}");
         }
+    }
+
+    #[test]
+    fn signed_up_members_have_the_mp_of_their_full_name() {
+        let directory = directory();
+        let mp = |name: &str, user_id| {
+            let mp = directory.player_mp(&NewPlayer::new(name.to_string(), user_id));
+            mp.map(|mp| mp.value())
+        };
+        assert_eq!(mp("Negrean Alin", Some(1)), Some(20.0));
+        assert_eq!(mp("Negrean Alin", Some(3)), Some(30.0));
+        assert_eq!(mp("Bobo", Some(2)), Some(5.0));
+        assert_eq!(mp("Bobo", None), None);
+        assert_eq!(mp("Alin Negrean", None), Some(30.0));
     }
 
     #[test]

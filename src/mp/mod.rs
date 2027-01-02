@@ -7,9 +7,7 @@ pub use directory::{Directory, Person};
 pub use import::keep_updated;
 
 use crate::model::user::UserDetails;
-use crate::tournament::NewPlayer;
-use sqlx::{SqliteConnection, SqliteExecutor, query, query_as};
-use std::collections::HashMap;
+use sqlx::{SqliteExecutor, query_as};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -134,33 +132,5 @@ impl MpRanking {
             .cloned()
             .map(Mp::Ranked)
             .or(manual_mp.map(Mp::Manual))
-    }
-
-    /// Members are searched by their full name, because the tournament may have their nickname
-    pub async fn find_all(
-        &self,
-        conn: &mut SqliteConnection,
-        players: &[NewPlayer],
-    ) -> sqlx::Result<Vec<Option<Mp>>> {
-        let members: HashMap<i64, (String, Option<f64>)> =
-            query!("select id, name, manual_mp from users where is_deleted = false")
-                .fetch_all(conn)
-                .await?
-                .into_iter()
-                .map(|user| (user.id, (user.name, user.manual_mp)))
-                .collect();
-
-        Ok(players
-            .iter()
-            .map(|player| {
-                let member = player.user_id.and_then(|id| members.get(&id));
-                member
-                    .and_then(|(name, _)| self.find(name))
-                    .or_else(|| self.find(&player.name))
-                    .cloned()
-                    .map(Mp::Ranked)
-                    .or_else(|| member?.1.map(Mp::Manual))
-            })
-            .collect())
     }
 }

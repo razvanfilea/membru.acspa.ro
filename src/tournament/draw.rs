@@ -11,6 +11,16 @@ pub struct NewPlayer {
     pub partner_id: Option<i64>,
 }
 
+impl NewPlayer {
+    pub fn new(name: String, user_id: Option<i64>) -> Self {
+        Self {
+            name,
+            user_id,
+            partner_id: None,
+        }
+    }
+}
+
 /// The settings chosen by an admin, `players` are in seed order
 #[derive(Debug, Clone)]
 pub struct NewDraw {

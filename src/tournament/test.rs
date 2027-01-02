@@ -12,16 +12,12 @@ const DAY: Date = date!(2024 - 07 - 11);
 
 fn group_match(a: i64, b: i64, score: (i64, i64)) -> Match {
     Match {
-        id: 0,
         group_no: Some(0),
-        round: 0,
-        position: 0,
         player_a: Some(a),
         player_b: Some(b),
         score_a: Some(score.0),
         score_b: Some(score.1),
-        walkover: false,
-        bracket_b: false,
+        ..Default::default()
     }
 }
 
@@ -330,11 +326,7 @@ fn matches_after_two_unplayed_ones_are_not_played() {
 fn new_draw(players: usize) -> NewDraw {
     NewDraw {
         players: (1..=players)
-            .map(|i| NewPlayer {
-                name: format!("P{i}"),
-                user_id: None,
-                partner_id: None,
-            })
+            .map(|i| NewPlayer::new(format!("P{i}"), None))
             .collect(),
         best_of: 5,
         groups: 1,
@@ -635,11 +627,7 @@ async fn late_players_play_everyone_in_the_group(pool: SqlitePool) -> sqlx::Resu
         .await
         .unwrap();
 
-    let late = |name: &str| NewPlayer {
-        name: name.to_string(),
-        user_id: None,
-        partner_id: None,
-    };
+    let late = |name: &str| NewPlayer::new(name.to_string(), None);
     assert!(add_player(&mut conn, DAY, 1, late("p3")).await.is_err());
     assert!(add_player(&mut conn, DAY, 2, late("P9")).await.is_err());
     add_player(&mut conn, DAY, 1, late("P9")).await.unwrap();
