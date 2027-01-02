@@ -83,7 +83,7 @@
                 <h5 class="font-semibold">{{ slot.slot.start_time() }} - {{ slot.slot.end_time() }}</h5>
                 {% if let Ok(reservations) = slot.reservations %}
                 <span title="Locuri ocupate" class="text-sm {% if slot.is_full() %}text-warning{% else %}text-base-content/60{% endif %}">
-                    {{- reservations.active.len() }}/{{ slot.capacity -}}
+                    {{- reservations.active.len() }}/{{ slot.slot.capacity -}}
                 </span>
                 {% endif %}
             </div>

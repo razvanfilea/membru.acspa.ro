@@ -5,6 +5,7 @@ mod result;
 #[cfg(test)]
 mod test;
 
+use crate::model::day_structure::{DayStructure, Slot};
 use crate::model::location::Location;
 use crate::model::user::User;
 pub use crate::reservation::check::*;
@@ -138,17 +139,27 @@ async fn try_create_reservation(
     Ok(success)
 }
 
+/// Deletes the waiting lists of the hours that have started, nobody can give up a place anymore
 pub async fn delete_expired_waiting(
-    executor: impl SqliteExecutor<'_>,
-    current_date: Date,
-    current_hour: u8,
+    pool: &SqlitePool,
+    location: &Location,
+    now: OffsetDateTime,
 ) -> sqlx::Result<u64> {
+    let today = now.date();
+    let structure = DayStructure::fetch_or_default(pool, today, location).await?;
+    let last_started = structure
+        .slots
+        .iter()
+        .filter(|slot| !is_cancellable_at(today, slot.hour(), Some(slot.start_minute()), now))
+        .map(Slot::hour)
+        .max();
+
     query!(
-        "delete from reservations where in_waiting = true and (date < $1 or (date == $1 and hour <= $2))",
-        current_date,
-        current_hour
+        "delete from reservations where in_waiting = true and (date < $1 or (date = $1 and hour <= $2))",
+        today,
+        last_started
     )
-    .execute(executor)
+    .execute(pool)
     .await
     .map(|result| result.rows_affected())
 }

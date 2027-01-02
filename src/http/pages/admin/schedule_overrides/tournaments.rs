@@ -265,14 +265,7 @@ async fn update_tournament(
     .await?;
 
     // The capacity may have been raised
-    promote_waiting(
-        &mut tx,
-        &state.location,
-        date,
-        updated.start_hour as u8,
-        capacity.map_or(state.location.slot_capacity, i64::from),
-    )
-    .await?;
+    promote_waiting(&mut tx, &state.location, date, updated.start_hour as u8).await?;
 
     tx.commit().await?;
 

@@ -83,11 +83,7 @@ pub async fn periodic_cleanup(state: AppState) {
 
         login_limiter.prune(Instant::now());
 
-        let current_time = local_time();
-        let current_date = current_time.date();
-        let current_hour = current_time.hour();
-
-        match delete_expired_waiting(&pool, current_date, current_hour).await {
+        match delete_expired_waiting(&pool, &state.location, local_time()).await {
             Ok(rows_affected) => {
                 if rows_affected != 0 {
                     info!("Deleted {rows_affected} expired reservations");

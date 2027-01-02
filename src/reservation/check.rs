@@ -122,7 +122,7 @@ pub async fn is_reservation_possible(
         ReservationsCount::fetch_for_slot(&mut *tx, location, selected_date, selected_hour).await?;
     let total_reservations = slot_reservations.member + slot_reservations.guest;
 
-    let capacity = slot.capacity.unwrap_or(location.slot_capacity);
+    let capacity = slot.capacity;
 
     let user_reservations_count =
         ReservationsCount::fetch_user_week(&mut *tx, user, selected_date).await?;

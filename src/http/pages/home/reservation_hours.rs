@@ -52,7 +52,6 @@ pub struct Reservations {
 
 pub struct ReservationsSlot {
     pub slot: Slot,
-    pub capacity: i64,
     pub reservations: Result<Reservations, String>,
     /// Set when a trainer blocked the hour
     pub trainer_id: Option<i64>,
@@ -81,7 +80,7 @@ impl ReservationsSlot {
     pub fn is_full(&self) -> bool {
         self.reservations
             .as_ref()
-            .is_ok_and(|r| r.active.len() as i64 >= self.capacity)
+            .is_ok_and(|r| r.active.len() as i64 >= self.slot.capacity)
     }
 
     /// Whether a new reservation goes to the waiting list, same rules as `is_reservation_possible`:
@@ -136,7 +135,6 @@ impl ReservationHours {
                     .slots
                     .into_iter()
                     .map(|slot| ReservationsSlot {
-                        capacity: slot.capacity.unwrap_or(state.location.slot_capacity),
                         slot,
                         reservations: Err(restriction.message.clone()),
                         trainer_id: None,
@@ -167,7 +165,6 @@ impl ReservationHours {
             .into_iter()
             .map(|slot| {
                 let hour = slot.hour();
-                let capacity = slot.capacity.unwrap_or(state.location.slot_capacity);
 
                 if let Some(restriction) = restrictions
                     .iter()
@@ -175,7 +172,6 @@ impl ReservationHours {
                 {
                     return ReservationsSlot {
                         slot,
-                        capacity,
                         reservations: Err(restriction.message.clone()),
                         trainer_id: restriction.trainer_id,
                     };
@@ -216,7 +212,6 @@ impl ReservationHours {
 
                 ReservationsSlot {
                     slot,
-                    capacity,
                     reservations: Ok(Reservations {
                         active,
                         waiting,

@@ -1224,7 +1224,8 @@ mod history {
         let tx = pool.begin().await?;
         assert!(cancel_reservation(tx, &location, date, 18, user_3.id, None, user_3.id).await?);
 
-        assert_eq!(delete_expired_waiting(&pool, date, 18).await?, 1);
+        let started = datetime!(2024-07-11 18:00:00 +00:00:00);
+        assert_eq!(delete_expired_waiting(&pool, &location, started).await?, 1);
 
         let history = fetch_history(&pool).await?;
         assert_eq!(
@@ -1474,7 +1475,14 @@ mod tournament_day {
             (2, [false, true, false]),
             (5, [false, false, false]),
         ] {
-            promote_waiting(&mut conn, &location, DATE, 18, capacity).await?;
+            query!(
+                "update alternative_days set slot_capacity = $1 where date = $2",
+                capacity,
+                DATE
+            )
+            .execute(&mut *conn)
+            .await?;
+            promote_waiting(&mut conn, &location, DATE, 18).await?;
             let in_waiting: Vec<_> = reservations(&pool).await?.iter().map(|r| r.2).collect();
             assert_eq!(in_waiting, waiting, "capacity {capacity}");
         }
@@ -1498,6 +1506,28 @@ mod tournament_day {
                 removed
             );
         }
+        Ok(())
+    }
+    #[sqlx::test]
+    async fn waiting_list_is_kept_until_the_tournament_starts(
+        pool: SqlitePool,
+    ) -> sqlx::Result<()> {
+        let (location, user_1, user_2, user_3) = setup(&pool, 3, 0).await?;
+        set_tournament(&pool, &location, Some((18, Some(30), 2))).await?;
+        for user in [&user_1, &user_2, &user_3] {
+            book(&pool, &location, user, 18).await.unwrap();
+        }
+
+        for (now, deleted) in [
+            (datetime!(2024-07-11 18:29:00 +00:00:00), 0),
+            (datetime!(2024-07-11 18:30:00 +00:00:00), 1),
+        ] {
+            assert_eq!(
+                delete_expired_waiting(&pool, &location, now).await?,
+                deleted
+            );
+        }
+        assert_eq!(reservations(&pool).await?.len(), 2);
         Ok(())
     }
 }

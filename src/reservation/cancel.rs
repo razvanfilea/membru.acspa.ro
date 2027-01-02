@@ -1,5 +1,6 @@
 use crate::model::day_structure::DayStructure;
 use crate::model::location::Location;
+use crate::model::user_reservation::UserReservation;
 use sqlx::{SqliteConnection, SqliteExecutor, SqliteTransaction, query, query_scalar};
 use time::{Date, OffsetDateTime};
 use tracing::info;
@@ -109,14 +110,7 @@ async fn cancel_reservation_in(
     .execute(&mut *tx)
     .await?;
 
-    let day_structure = DayStructure::fetch_or_default(&mut *tx, date, location).await?;
-
-    let effective_capacity = day_structure
-        .slot_at(hour)
-        .and_then(|slot| slot.capacity)
-        .unwrap_or(location.slot_capacity);
-
-    promote_waiting(tx, location, date, hour, effective_capacity).await?;
+    promote_waiting(tx, location, date, hour).await?;
 
     Ok(true)
 }
@@ -127,8 +121,11 @@ pub async fn promote_waiting(
     location: &Location,
     date: Date,
     hour: u8,
-    capacity: i64,
 ) -> sqlx::Result<()> {
+    let structure = DayStructure::fetch_or_default(&mut *tx, date, location).await?;
+    let Some(slot) = structure.slot_at(hour) else {
+        return Ok(());
+    };
     let count = query_scalar!(
         "select count(*) from reservations where
             date = $1 and hour = $2 and location = $3 and cancelled = false and in_waiting = false",
@@ -138,7 +135,7 @@ pub async fn promote_waiting(
     )
     .fetch_one(&mut *tx)
     .await?;
-    let free = (capacity - count).max(0);
+    let free = (slot.capacity - count).max(0);
 
     let promoted = query!(
         "update reservations set in_waiting = false where rowid in
@@ -175,54 +172,38 @@ pub async fn remove_upcoming_reservations(
     user_id: i64,
     removed_by: i64,
 ) -> sqlx::Result<usize> {
-    let today = now.date();
-    let current_minutes = i64::from(now.hour()) * 60 + i64::from(now.minute());
-
-    // Same boundary as `is_cancellable_at`: a slot is upcoming until it starts.
-    // Only the tournament can start at `slots_start_minute`, the other slots start on the hour
-    let upcoming = query!(
-        r#"select date as "date: Date", hour as "hour: u8", created_for from reservations
-        where user_id = $1 and location = $2 and cancelled = false
-            and (date > $3 or (date = $3 and hour * 60 + ifnull(
-                (select slots_start_minute from alternative_days a where a.date = reservations.date
-                    and reservations.hour = a.slots_start_hour), 0
-            ) > $4))"#,
-        user_id,
-        location.id,
-        today,
-        current_minutes
-    )
-    .fetch_all(&mut *tx)
-    .await?;
+    let upcoming = UserReservation::fetch_not_started(&mut *tx, user_id, now).await?;
+    let mut cancelled = 0;
 
     for reservation in &upcoming {
-        cancel_reservation_in(
-            tx,
-            location,
-            reservation.date,
-            reservation.hour,
+        let hour = reservation.hour as u8;
+        if !reservation.cancelled
+            && cancel_reservation_in(
+                tx,
+                location,
+                reservation.date,
+                hour,
+                user_id,
+                reservation.created_for.as_deref(),
+                removed_by,
+            )
+            .await?
+        {
+            cancelled += 1;
+        }
+
+        // Cancelled rows are skipped by the history delete trigger, so each keeps just its cancellation
+        query!(
+            "delete from reservations
+             where user_id = $1 and location = $2 and date = $3 and hour = $4 and cancelled = true",
             user_id,
-            reservation.created_for.as_deref(),
-            removed_by,
+            location.id,
+            reservation.date,
+            hour
         )
+        .execute(&mut *tx)
         .await?;
     }
 
-    // Cancelled rows are skipped by the history delete trigger, so each keeps just its cancellation
-    query!(
-        "delete from reservations
-        where user_id = $1 and location = $2 and cancelled = true
-            and (date > $3 or (date = $3 and hour * 60 + ifnull(
-                (select slots_start_minute from alternative_days a where a.date = reservations.date
-                    and reservations.hour = a.slots_start_hour), 0
-            ) > $4))",
-        user_id,
-        location.id,
-        today,
-        current_minutes
-    )
-    .execute(&mut *tx)
-    .await?;
-
-    Ok(upcoming.len())
+    Ok(cancelled)
 }

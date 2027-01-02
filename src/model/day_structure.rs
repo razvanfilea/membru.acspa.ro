@@ -22,7 +22,7 @@ pub const HOLIDAY_SCHEDULE: Schedule = Schedule {
 pub struct Slot {
     pub start: i64,
     pub end: i64,
-    pub capacity: Option<i64>,
+    pub capacity: i64,
     pub is_tournament: bool,
 }
 
@@ -60,7 +60,7 @@ pub struct DayStructure {
 }
 
 impl DayStructure {
-    fn regular(schedule: Schedule) -> Self {
+    fn regular(schedule: Schedule, capacity: i64) -> Self {
         let duration = schedule.slot_duration * 60;
         let slots = (0..schedule.slots_per_day)
             .map(|index| {
@@ -68,7 +68,7 @@ impl DayStructure {
                 Slot {
                     start,
                     end: start + duration,
-                    capacity: None,
+                    capacity,
                     is_tournament: false,
                 }
             })
@@ -115,6 +115,7 @@ impl DayStructure {
         date: Date,
         location: &Location,
     ) -> sqlx::Result<Self> {
+        let capacity = location.slot_capacity;
         let schedule = match date.weekday() {
             Weekday::Saturday | Weekday::Sunday => HOLIDAY_SCHEDULE,
             _ => location.schedule(),
@@ -129,23 +130,24 @@ impl DayStructure {
         .fetch_optional(executor)
         .await?
         else {
-            return Ok(Self::regular(schedule));
+            return Ok(Self::regular(schedule, capacity));
         };
 
         let mut structure = if day.kind == "turneu" {
             let start = day.slots_start_hour * 60 + day.slots_start_minute.unwrap_or(0);
-            Self::regular(schedule).with_tournament(Slot {
+            Self::regular(schedule, capacity).with_tournament(Slot {
                 start,
                 end: start + day.slot_duration * 60,
-                capacity: day.slot_capacity,
+                capacity: day.slot_capacity.unwrap_or(capacity),
                 is_tournament: true,
             })
         } else {
-            Self::regular(Schedule {
+            let schedule = Schedule {
                 start_hour: day.slots_start_hour,
                 slot_duration: day.slot_duration,
                 slots_per_day: day.slots_per_day,
-            })
+            };
+            Self::regular(schedule, capacity)
         };
         structure.description = day.description;
         structure.format = day.format;
@@ -167,10 +169,10 @@ mod tests {
     /// The regular slots left by a tournament, as "start-end"
     fn regular_slots(schedule: Schedule, start: (i64, i64), hours: i64) -> Vec<String> {
         let start = start.0 * 60 + start.1;
-        let day = DayStructure::regular(schedule).with_tournament(Slot {
+        let day = DayStructure::regular(schedule, 8).with_tournament(Slot {
             start,
             end: start + hours * 60,
-            capacity: Some(14),
+            capacity: 14,
             is_tournament: true,
         });
 

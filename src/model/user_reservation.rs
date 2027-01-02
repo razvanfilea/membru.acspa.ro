@@ -7,11 +7,14 @@ use itertools::Itertools;
 use sqlx::{SqliteExecutor, query, query_as, query_scalar};
 use std::collections::HashSet;
 use time::{Date, Month, OffsetDateTime};
+
 pub struct UserReservation {
     pub date: Date,
     pub hour: i64,
     pub start_minute: Option<i64>,
 
+    /// The name of the guest, when it isn't for the user
+    pub created_for: Option<String>,
     pub as_guest: bool,
 
     pub cancelled: bool,
@@ -26,8 +29,46 @@ impl UserReservation {
     }
 
     pub fn is_cancellable(&self) -> bool {
-        !self.cancelled
-            && is_cancellable_at(self.date, self.hour as u8, self.start_minute, local_time())
+        !self.cancelled && !self.has_started(local_time())
+    }
+
+    fn has_started(&self, now: OffsetDateTime) -> bool {
+        !is_cancellable_at(self.date, self.hour as u8, self.start_minute, now)
+    }
+
+    /// Everything reserved by the user between two dates, also cancelled or for guests
+    async fn fetch_between(
+        executor: impl SqliteExecutor<'_>,
+        user_id: i64,
+        from: Date,
+        to: Date,
+    ) -> sqlx::Result<Vec<Self>> {
+        query_as!(
+            Self,
+            "select r.date, r.hour, case when r.hour = a.slots_start_hour then a.slots_start_minute end as 'start_minute?: i64',
+                 r.created_for, r.as_guest, r.cancelled, r.in_waiting, r.created_at
+             from reservations r
+             left join alternative_days a on a.date = r.date
+             where r.user_id = $1 and r.date between $2 and $3
+             order by r.date, r.hour",
+            user_id,
+            from,
+            to
+        )
+        .fetch_all(executor)
+        .await
+    }
+
+    /// Everything reserved by the user that has not started yet, also cancelled or for guests
+    pub async fn fetch_not_started(
+        executor: impl SqliteExecutor<'_>,
+        user_id: i64,
+        now: OffsetDateTime,
+    ) -> sqlx::Result<Vec<Self>> {
+        let mut reservations =
+            Self::fetch_between(executor, user_id, now.date(), Date::MAX).await?;
+        reservations.retain(|res| !res.has_started(now));
+        Ok(reservations)
     }
 
     /// The user's reservations that have not started yet, including the ones in waiting
@@ -36,23 +77,9 @@ impl UserReservation {
         user_id: i64,
         now: OffsetDateTime,
     ) -> sqlx::Result<Vec<Self>> {
-        let today = now.date();
-        let upcoming = query_as!(
-            Self,
-            "select r.date, r.hour, case when r.hour = a.slots_start_hour then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r
-             left join alternative_days a on a.date = r.date
-             where user_id = $1 and cancelled = false and created_for is null and r.date >= $2
-             order by r.date, r.hour",
-            user_id,
-            today
-        )
-        .fetch_all(executor)
-        .await?;
-
-        Ok(upcoming
-            .into_iter()
-            .filter(|res| is_cancellable_at(res.date, res.hour as u8, res.start_minute, now))
-            .collect())
+        let mut upcoming = Self::fetch_not_started(executor, user_id, now).await?;
+        upcoming.retain(|res| !res.cancelled && res.created_for.is_none());
+        Ok(upcoming)
     }
 
     pub async fn fetch_next(
@@ -127,17 +154,15 @@ impl GroupedUserReservations {
         cancelled: bool,
         year: i32,
     ) -> sqlx::Result<Vec<Self>> {
-        let year_str = year.to_string();
-        let reservations = query_as!(
-            UserReservation,
-            "select r.date, r.hour, case when r.hour = a.slots_start_hour then a.slots_start_minute end as 'start_minute?: i64', r.as_guest, r.cancelled, r.in_waiting, r.created_at from reservations as r
-             left join alternative_days a on a.date = r.date
-             where user_id = $1 and cancelled = $2 and created_for is null and strftime('%Y', r.date) = $3",
-            user_id,
-            cancelled,
-            year_str
-        ).fetch_all(executor)
-            .await?;
+        let (Ok(first), Ok(last)) = (
+            Date::from_calendar_date(year, Month::January, 1),
+            Date::from_calendar_date(year, Month::December, 31),
+        ) else {
+            return Ok(Vec::new());
+        };
+        let mut reservations =
+            UserReservation::fetch_between(executor, user_id, first, last).await?;
+        reservations.retain(|res| res.cancelled == cancelled && res.created_for.is_none());
 
         Ok(reservations
             .into_iter()
